@@ -37,6 +37,9 @@ defmodule ColdForge.Outreach.Campaign do
     # a new address one drip at a time while it warms up. Nil uses the
     # project's. It has to be a verified identity at the provider.
     field :from_email, :string
+    # Writes a one-line opener from each new person's own website for half of
+    # them, as a test against the plain email. See `ColdForge.Openers`.
+    field :personal_openers, :boolean, default: false
 
     belongs_to :project, ColdForge.Outreach.Project
     # The campaign (in the screens' sense) this sequence belongs to. Optional:
@@ -77,7 +80,8 @@ defmodule ColdForge.Outreach.Campaign do
       :daily_cap,
       :ramp_per_day,
       :max_daily_cap,
-      :from_email
+      :from_email,
+      :personal_openers
     ])
     |> trim_change(:from_email)
     |> validate_required([:project_id, :name])

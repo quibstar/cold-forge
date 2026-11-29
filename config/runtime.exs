@@ -60,6 +60,16 @@ end
 
 # Reoon Email Verifier, for checking an address before it's sent to. Without
 # it the contact finder records addresses unchecked, as before.
+# Claude, for writing personal opening lines (`ColdForge.Openers`). Without a
+# key nothing is written and every email goes out as it is.
+if anthropic_key = System.get_env("ANTHROPIC_API_KEY") do
+  config :cold_forge, anthropic_api_key: anthropic_key
+end
+
+if opener_model = System.get_env("OPENER_MODEL") do
+  config :cold_forge, opener_model: opener_model
+end
+
 if reoon_key = System.get_env("REOON_API_KEY") do
   config :cold_forge, reoon_api_key: reoon_key
 end

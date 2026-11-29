@@ -316,6 +316,10 @@ defmodule ColdForgeWeb.AdminLive.CampaignShow do
       </span>
 
       <div class="ml-auto flex gap-2">
+        <.link navigate={campaign_path(assigns) <> "/openers"} class="btn btn-sm btn-ghost">
+          <.icon name="hero-sparkles" class="size-4" /> Personal openers
+          <span :if={@campaign.personal_openers} class="badge badge-xs badge-primary">on</span>
+        </.link>
         <button :if={@campaign.status != "active"} phx-click="start" class="btn btn-sm btn-primary">
           <.icon name="hero-play" class="size-4" /> Start
         </button>
