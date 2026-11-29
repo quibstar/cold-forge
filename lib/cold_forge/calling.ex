@@ -113,8 +113,35 @@ defmodule ColdForge.Calling do
     |> where([p], p.status in ["new", "active", "completed"])
     |> where([p], not is_nil(p.phone) and p.phone != "")
     |> where([p], is_nil(p.next_call_at) or p.next_call_at <= ^now)
+    |> reject_finished()
     |> Outreach.filter_by_trade(project_id, opts[:trade])
     |> ColdForge.Markets.within(opts[:market_id])
+  end
+
+  # No next date means two opposite things: never called, so call now, or
+  # called and there is no point calling again. Reading both as "now" kept
+  # every "Not interested" and wrong number at the top of the list.
+  #
+  # The last call tells them apart: it closed things, or it was the last try
+  # the cadence allows. Read from the call itself rather than from
+  # `call_attempts` alone, so correcting or deleting one logged by mistake puts
+  # the person back, and so someone imported as already contacted, with no call
+  # on file, is still offered. A booked date always stands.
+  defp reject_finished(query) do
+    last_calls =
+      from c in Call,
+        distinct: c.prospect_id,
+        order_by: [asc: c.prospect_id, desc: c.called_at, desc: c.id],
+        select: %{prospect_id: c.prospect_id, outcome: c.outcome}
+
+    query
+    |> join(:left, [p], last in subquery(last_calls), on: last.prospect_id == p.id)
+    |> where(
+      [p, last],
+      not is_nil(p.next_call_at) or is_nil(last.outcome) or
+        not (last.outcome in ^Call.closing() or
+               (last.outcome in ^Call.unanswered() and p.call_attempts > ^length(@cadence)))
+    )
   end
 
   @doc "Everyone with a call scheduled for later, so the day ahead is visible."

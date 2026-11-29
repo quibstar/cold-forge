@@ -73,8 +73,14 @@ defmodule ColdForge.Calling.Call do
   def label("wrong_number"), do: "Wrong number"
   def label(other), do: other
 
+  @closing ~w(not_interested do_not_call wrong_number)
+
   @doc "Outcomes that end the pursuit rather than scheduling another attempt."
-  def closing?(outcome), do: outcome in ~w(not_interested do_not_call wrong_number)
+  def closing, do: @closing
+  def closing?(outcome), do: outcome in @closing
+
+  @doc "Outcomes where nobody was reached, so the cadence decides when to try again."
+  def unanswered, do: ~w(no_answer gatekeeper voicemail)
 
   @fields [
     :prospect_id,

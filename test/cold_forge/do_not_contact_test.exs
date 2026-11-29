@@ -3,7 +3,7 @@ defmodule ColdForge.DoNotContactTest do
 
   import ColdForge.OutreachFixtures
 
-  alias ColdForge.{DoNotContact, Outreach, Repo}
+  alias ColdForge.{Calling, DoNotContact, Outreach, Repo}
   alias ColdForge.Calling.Call
   alias ColdForge.Outreach.Enrollment
 
@@ -77,6 +77,27 @@ defmodule ColdForge.DoNotContactTest do
       {:ok, _} = DoNotContact.add(project.id, %{"name" => "Valentine Roofing"})
       {:ok, _} = DoNotContact.add(project.id, %{"name" => "Valentine"})
       assert [_] = Repo.all(Call)
+    end
+
+    test "takes them off the call list, even if calling ended before and resumed",
+         %{project: project} do
+      fresh = prospect_fixture(project, %{company: "Altec Roofing", phone: "(616) 555-0101"})
+      retried = prospect_fixture(project, %{company: "Altec Roofing", phone: "(616) 555-0102"})
+      {:ok, _} = Calling.log_call(retried, %{"outcome" => "wrong_number"})
+
+      {:ok, _} =
+        Calling.log_call(Repo.reload(retried), %{
+          "outcome" => "no_answer",
+          "next_call_on" => Date.add(Date.utc_today(), -1)
+        })
+
+      assert Calling.queue_size(project.id) == 2
+
+      {:ok, {_entry, 2}} = DoNotContact.add(project.id, %{"name" => "Altec Roofing"})
+
+      assert Calling.queue(project.id) == []
+      assert Repo.reload(fresh).do_not_call
+      assert Repo.reload(retried).do_not_call
     end
 
     test "is per project", %{project: project} do

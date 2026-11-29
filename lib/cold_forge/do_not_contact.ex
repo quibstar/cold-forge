@@ -10,8 +10,9 @@ defmodule ColdForge.DoNotContact do
   containing it: "Premier Roofing & Exteriors" leaves "Premier Roofing" alone.
 
   Adding a company also deals with the prospects already there: their email
-  campaigns stop, their address goes on the global suppression list, and a
-  "Not interested" call is logged so they leave the call queue. They stay on
+  campaigns stop, their address goes on the global suppression list, they are
+  marked do-not-call so they leave the call queue, and a "Not interested" call
+  is logged so their history says why. They stay on
   file, so the history of what was sent is kept. New prospects that match are
   refused — by a search's Add, a CSV import, or by hand.
   """
@@ -118,6 +119,14 @@ defmodule ColdForge.DoNotContact do
           "notes" => "On the do-not-contact list (#{entry.name})."
         })
     end
+
+    # Set outright rather than left to the call above, which can be edited or
+    # deleted, and isn't logged for someone whose calling ended once already,
+    # even if they've been tried again since.
+    {1, _} =
+      Prospect
+      |> where([p], p.id == ^prospect.id)
+      |> Repo.update_all(set: [do_not_call: true])
 
     prospect
   end
