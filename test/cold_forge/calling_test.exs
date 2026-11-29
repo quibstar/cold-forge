@@ -110,6 +110,80 @@ defmodule ColdForge.CallingTest do
       assert id == prospect.id
     end
 
+    test "drops someone once a call closes it, from the rows and the count", ctx do
+      for outcome <- ~w(not_interested wrong_number) do
+        {:ok, _} = Calling.log_call(callable(ctx.project), %{"outcome" => outcome})
+      end
+
+      waiting = callable(ctx.project)
+
+      assert Enum.map(Calling.queue(ctx.project.id), & &1.id) == [waiting.id]
+      assert Calling.queue_size(ctx.project.id) == 1
+    end
+
+    test "goes by the last call, not any call", ctx do
+      prospect = callable(ctx.project)
+      {:ok, first} = Calling.log_call(prospect, %{"outcome" => "wrong_number"})
+      {:ok, _} = Calling.log_call(Repo.reload(prospect), %{"outcome" => "no_answer"})
+
+      first
+      |> Ecto.Changeset.change(called_at: DateTime.add(first.called_at, -1, :day))
+      |> Repo.update!()
+
+      # A number found later and tried again: due when its slot comes round.
+      prospect
+      |> Repo.reload()
+      |> Ecto.Changeset.change(next_call_at: nil)
+      |> Repo.update!()
+
+      assert [%{id: id}] = Calling.queue(ctx.project.id)
+      assert id == prospect.id
+    end
+
+    test "drops someone after the last try the cadence allows", ctx do
+      prospect = callable(ctx.project)
+
+      for _ <- 1..5 do
+        {:ok, _} = Calling.log_call(Repo.reload(prospect), %{"outcome" => "no_answer"})
+      end
+
+      assert Repo.reload(prospect).next_call_at == nil
+      assert Calling.queue(ctx.project.id) == []
+    end
+
+    test "correcting or deleting a call logged by mistake puts them back", ctx do
+      corrected = callable(ctx.project)
+      deleted = callable(ctx.project)
+      {:ok, call} = Calling.log_call(corrected, %{"outcome" => "not_interested"})
+      {:ok, mistake} = Calling.log_call(deleted, %{"outcome" => "wrong_number"})
+      assert Calling.queue(ctx.project.id) == []
+
+      {:ok, _} = Calling.update_call(call, %{"outcome" => "no_answer"})
+      {:ok, _} = Calling.delete_call(mistake)
+
+      ids = Enum.map(Calling.queue(ctx.project.id), & &1.id)
+      assert Enum.sort(ids) == Enum.sort([corrected.id, deleted.id])
+    end
+
+    test "keeps a date that was promised, whatever the outcome", ctx do
+      prospect = callable(ctx.project)
+      yesterday = Date.add(Date.utc_today(), -1)
+
+      {:ok, _} =
+        Calling.log_call(prospect, %{"outcome" => "not_interested", "next_call_on" => yesterday})
+
+      assert [%{id: id}] = Calling.queue(ctx.project.id)
+      assert id == prospect.id
+    end
+
+    test "still offers someone imported as contacted, with no call on file", ctx do
+      prospect = callable(ctx.project)
+      prospect |> Ecto.Changeset.change(call_attempts: 1) |> Repo.update!()
+
+      assert [%{id: id}] = Calling.queue(ctx.project.id)
+      assert id == prospect.id
+    end
+
     test "holds someone back until their next slot comes round", ctx do
       prospect = callable(ctx.project)
       {:ok, _} = Calling.log_call(prospect, %{"outcome" => "no_answer"})
