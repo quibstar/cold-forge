@@ -149,6 +149,7 @@ defmodule ColdForgeWeb.Router do
         live base <> "/campaigns/new", AdminLive.Campaigns, :new
         live base <> "/campaigns/:id", AdminLive.CampaignShow, :show
         live base <> "/campaigns/:id/people", AdminLive.CampaignShow, :people
+        live base <> "/campaigns/:id/openers", AdminLive.Openers, :index
         live base <> "/campaigns/:id/emails/new", AdminLive.CampaignShow, :new_email
         live base <> "/campaigns/:id/emails/:step_id", AdminLive.CampaignShow, :edit_email
 

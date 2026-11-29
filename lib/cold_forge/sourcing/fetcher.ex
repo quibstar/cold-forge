@@ -135,13 +135,18 @@ defmodule ColdForge.Sourcing.Fetcher do
   end
 
   defp get(url, opts \\ []) do
-    case Req.get(url,
-           headers: [{"user-agent", @user_agent}, {"accept", accept(opts)}],
-           receive_timeout: @timeout_ms,
-           max_redirects: @max_redirects,
-           retry: false,
-           decode_body: false
-         ) do
+    req_opts =
+      [
+        headers: [{"user-agent", @user_agent}, {"accept", accept(opts)}],
+        receive_timeout: @timeout_ms,
+        max_redirects: @max_redirects,
+        retry: false,
+        decode_body: false
+      ]
+      # Tests stand in a site here; nothing is set outside them.
+      |> Keyword.merge(Application.get_env(:cold_forge, :fetcher_req_options, []))
+
+    case Req.get(url, req_opts) do
       {:ok, %Req.Response{} = response} -> shape(response, url, opts)
       {:error, %{reason: reason}} -> {:error, {:transport, reason}}
       {:error, reason} -> {:error, {:transport, reason}}

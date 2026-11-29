@@ -122,6 +122,25 @@ defmodule ColdForge.Sending.Renderer do
   defp apply_tags(nil, _values), do: ""
 
   defp apply_tags(text, values) do
+    text
+    |> drop_empty_tag_lines(values)
+    |> replace_tags(values)
+  end
+
+  # A tag on a line of its own — `{{opener}}` above the first paragraph — that
+  # has nothing to say takes its line and the blank line after it along, so
+  # the email doesn't open on an empty paragraph.
+  @tag_line_pattern ~r/^[ \t]*(\{\{\s*([a-zA-Z0-9_]+)\s*(?:\|([^}]*))?\}\})[ \t]*(?:\r?\n(?:[ \t]*\r?\n)?|\z)/m
+
+  defp drop_empty_tag_lines(text, values) do
+    Regex.replace(@tag_line_pattern, text, fn line, _tag, key, fallback ->
+      if key not in @deferred_tags and resolve_tag(values, key, fallback) == "",
+        do: "",
+        else: line
+    end)
+  end
+
+  defp replace_tags(text, values) do
     Regex.replace(@tag_pattern, text, fn match, key, fallback ->
       if key in @deferred_tags do
         match

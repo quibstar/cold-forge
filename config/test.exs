@@ -57,3 +57,4 @@ config :phoenix,
 # Reoon calls are stubbed with Req.Test in the verification tests; no key by
 # default, so the contact finder records addresses unchecked.
 config :cold_forge, reoon_req_options: [plug: {Req.Test, ColdForge.Verification.Reoon}]
+config :cold_forge, anthropic_req_options: [plug: {Req.Test, ColdForge.Openers.Claude}]
