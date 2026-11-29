@@ -43,7 +43,7 @@ defmodule ColdForgeWeb.AdminLive.CallProspect do
     {:ok,
      socket
      |> assign(:project_id, project_id)
-     |> assign(:page_title, Prospect.display_name(prospect))
+     |> assign(:page_title, Prospect.call_name(prospect))
      |> assign(:page_subtitle, "Prospect")
      |> assign(:breadcrumbs, [
        {"Projects", ~p"/admin/projects"},
@@ -187,7 +187,7 @@ defmodule ColdForgeWeb.AdminLive.CallProspect do
           <section class="rounded-2xl border border-base-300 bg-base-100 p-6">
             <div class="flex flex-wrap items-start gap-4">
               <div class="min-w-0">
-                <h2 class="text-xl font-bold">{Prospect.display_name(@prospect)}</h2>
+                <h2 class="text-xl font-bold">{Prospect.call_name(@prospect)}</h2>
                 <p :if={contact_line(@prospect)} class="text-base-content/70">
                   {contact_line(@prospect)}
                 </p>
@@ -503,9 +503,9 @@ defmodule ColdForgeWeb.AdminLive.CallProspect do
   end
 
   defp contact_line(prospect) do
-    name = Prospect.display_name(prospect)
+    name = Prospect.contact_name(prospect)
 
-    [name != prospect.company && name, prospect.title]
+    [name != Prospect.call_name(prospect) && name, prospect.title]
     |> Enum.filter(&is_binary/1)
     |> Enum.join(" · ")
     |> case do
