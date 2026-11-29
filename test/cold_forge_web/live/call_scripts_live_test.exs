@@ -273,6 +273,59 @@ defmodule ColdForgeWeb.CallScriptsLiveTest do
       refute html =~ ~s(aria-label="Next page")
     end
 
+    test "a business with an email and no contact is listed by its name", ctx do
+      prospect =
+        prospect_fixture(ctx.project,
+          phone: "(616) 555-0188",
+          email: "kirby@villageglass.test",
+          company: "Village Glass Company",
+          first_name: nil,
+          last_name: nil
+        )
+
+      {:ok, view, _html} = live(ctx.conn, queue_path(ctx.project))
+      row = view |> element("#queue-#{prospect.id}") |> render()
+      assert row =~ "Village Glass Company"
+      refute row =~ "kirby@villageglass.test"
+
+      {:ok, view, _html} = live(ctx.conn, call_path(ctx.project, prospect))
+      assert has_element?(view, "h2", "Village Glass Company")
+      refute has_element?(view, "h2", "kirby@villageglass.test")
+    end
+
+    test "a contact person is shown under the business, not instead of it", ctx do
+      prospect =
+        prospect_fixture(ctx.project,
+          phone: "(616) 555-0189",
+          company: "Elevated Home Exteriors",
+          first_name: "Derrick",
+          last_name: "Bouwma",
+          title: "Owner"
+        )
+
+      {:ok, view, _html} = live(ctx.conn, queue_path(ctx.project))
+      assert has_element?(view, "#queue-#{prospect.id} .font-medium", "Elevated Home Exteriors")
+      assert has_element?(view, "#queue-#{prospect.id}", "Derrick Bouwma")
+
+      {:ok, view, _html} = live(ctx.conn, call_path(ctx.project, prospect))
+      assert has_element?(view, "h2", "Elevated Home Exteriors")
+      assert render(view) =~ "Derrick Bouwma · Owner"
+    end
+
+    test "with no company, the contact is the title and isn't repeated", ctx do
+      prospect =
+        prospect_fixture(ctx.project,
+          phone: "(616) 555-0190",
+          company: nil,
+          first_name: "Dana",
+          last_name: "Visser"
+        )
+
+      {:ok, view, _html} = live(ctx.conn, queue_path(ctx.project))
+      row = view |> element("#queue-#{prospect.id}") |> render()
+      assert length(Regex.scan(~r/Dana Visser/, row)) == 1
+    end
+
     test "a placeholder where the number should be is marked", ctx do
       prospect_fixture(ctx.project, phone: "— look up —", email: nil, company: "Ace Roofing")
 

@@ -133,7 +133,7 @@ defmodule ColdForgeWeb.AdminLive.Calls do
                 >
                   <div class="flex items-center justify-between gap-3">
                     <span class="min-w-0">
-                      <span class="block font-medium truncate">{Prospect.display_name(p)}</span>
+                      <span class="block font-medium truncate">{Prospect.call_name(p)}</span>
                       <span class="block text-xs text-base-content/50 truncate">
                         {queue_subtitle(p)}
                       </span>
@@ -176,7 +176,7 @@ defmodule ColdForgeWeb.AdminLive.Calls do
                   navigate={@base <> "/calls/#{p.id}"}
                   class="truncate hover:underline"
                 >
-                  {Prospect.display_name(p)}
+                  {Prospect.call_name(p)}
                 </.link>
                 <span class="text-base-content/50 shrink-0">
                   {Calendar.strftime(p.next_call_at, "%b %-d")}
@@ -198,7 +198,7 @@ defmodule ColdForgeWeb.AdminLive.Calls do
                   navigate={@base <> "/calls/#{c.prospect.id}"}
                   class="truncate hover:underline"
                 >
-                  {Prospect.display_name(c.prospect)}
+                  {Prospect.call_name(c.prospect)}
                 </.link>
                 <span class="text-xs text-base-content/50 shrink-0">
                   {Calendar.strftime(c.called_at, "%b %-d")}
@@ -228,13 +228,18 @@ defmodule ColdForgeWeb.AdminLive.Calls do
     """
   end
 
-  # Everything under the name that is worth a glance before dialling: the
-  # number, and where they are. `display_name/1` already falls back to the
-  # company for a prospect with no contact name, which most of a bought or
-  # hand-built call sheet is, so repeating it here would print it twice.
+  # Everything under the company that is worth a glance before dialling: who
+  # to ask for, the number, and where they are. Without a company the contact
+  # is already the title, so it isn't repeated here.
   defp queue_subtitle(prospect) do
-    [prospect.phone, Prospect.custom_field(prospect, "city")]
-    |> Enum.reject(&(&1 in [nil, ""]))
+    contact = Prospect.contact_name(prospect)
+
+    [
+      contact != Prospect.call_name(prospect) && contact,
+      prospect.phone,
+      Prospect.custom_field(prospect, "city")
+    ]
+    |> Enum.reject(&(&1 in [nil, false, ""]))
     |> Enum.join(" · ")
   end
 

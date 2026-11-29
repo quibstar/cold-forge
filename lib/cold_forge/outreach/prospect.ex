@@ -233,11 +233,23 @@ defmodule ColdForge.Outreach.Prospect do
 
   @doc "Display name, falling back to the email when we only have an address."
   def display_name(%__MODULE__{} = prospect) do
-    case String.trim("#{prospect.first_name} #{prospect.last_name}") do
-      "" -> prospect.email || prospect.company || prospect.phone
-      name -> name
-    end
+    contact_name(prospect) || prospect.email || prospect.company || prospect.phone
   end
+
+  @doc "The contact person's name, or nil when we don't have one."
+  def contact_name(%__MODULE__{} = prospect) do
+    presence(String.trim("#{prospect.first_name} #{prospect.last_name}"))
+  end
+
+  @doc """
+  What to call them by on the phone: the company, since that's who answers.
+
+  Not `display_name/1`, which prefers the email address over the company. That
+  suits a mail header, but on a call list it hid the business's name from
+  everyone with an address and no contact person.
+  """
+  def call_name(%__MODULE__{} = prospect),
+    do: presence(prospect.company) || display_name(prospect)
 
   @doc """
   Whether this prospect may still be emailed. Suppression is checked separately
