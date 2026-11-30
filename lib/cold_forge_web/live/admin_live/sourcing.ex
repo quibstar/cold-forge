@@ -382,7 +382,8 @@ defmodule ColdForgeWeb.AdminLive.Sourcing do
 
   def handle_event("clear_review", %{"id" => id}, socket) do
     {:ok, org} = id |> Sourcing.get_org!() |> Sourcing.clear_review()
-    {:noreply, socket |> put_flash(:info, "#{org.name} moved to Email.") |> load_results()}
+    moved_to = label_for(Sourcing.view_of(org))
+    {:noreply, socket |> put_flash(:info, "#{org.name} moved to #{moved_to}.") |> load_results()}
   end
 
   def handle_event("recrawl", %{"id" => id}, socket) do

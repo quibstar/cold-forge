@@ -248,8 +248,8 @@ defmodule ColdForge.Sourcing.Discovery.PlacesTest do
       refute "ChIJfire" in refs("shelter")
     end
 
-    test "trades are not filtered by kind" do
-      assert length(refs("roofing")) == 10
+    test "a search of somebody's own wording is not filtered by kind" do
+      assert length(refs("roofing supply")) == 10
     end
 
     test "a breeder search drops the vet and the gift shop but keeps kennels" do
@@ -274,7 +274,7 @@ defmodule ColdForge.Sourcing.Discovery.PlacesTest do
     end
 
     test "a locality with no state checks nothing" do
-      assert length(refs("roofing", locality: "Coral Gables")) == 10
+      assert length(refs("roofing supply", locality: "Coral Gables")) == 10
     end
 
     test "a result with no readable state is kept" do

@@ -42,15 +42,15 @@ defmodule ColdForge.Sourcing.Discovery.Places do
   segment searched for is how a pet-branding studio and a fire department
   each got a pitch about their adoptable animals. So a result has to look
   like the kind of place that was asked for (`wrong_kind?/3`) and sit in the
-  state the town is in (`outside_region?/2`), or it is dropped here, before
-  it can become a prospect. Neither is used for anything else and neither is
+  state the town is in (`outside_region?/2`) and in the US (`outside_us?/1`),
+  or it is dropped here, before it can become a prospect. Neither is used for anything else and neither is
   stored.
 
   Needs `GOOGLE_PLACES_API_KEY` and an IP-restricted key: a referrer-restricted
   key cannot be used server side, since there is no referrer to match.
   """
 
-  alias ColdForge.Sourcing.Org
+  alias ColdForge.Sourcing.{ContractorKind, Org}
 
   @endpoint "https://places.googleapis.com/v1/places:searchText"
 
@@ -89,7 +89,11 @@ defmodule ColdForge.Sourcing.Discovery.Places do
   @queries %{
     "roofing" => ["roofing contractor", "roofer"],
     "siding" => ["siding contractor", "siding installation"],
-    "windows" => ["window installation", "window and door contractor"],
+    # "Window installation" brought back tint and blinds, and a bare "doors"
+    # garage doors. The same number of phrases as before, since each one is
+    # paid for in every town.
+    "windows" => ["window replacement contractor", "window and door contractor"],
+    "doors" => ["entry door installation contractor"],
     "gutters" => ["gutter installation", "seamless gutter contractor"],
     "shelter" => ["animal shelter"],
     "rescue" => ["animal rescue"],
@@ -109,6 +113,9 @@ defmodule ColdForge.Sourcing.Discovery.Places do
     "roofing contractors" => "roofing",
     "siding contractor" => "siding",
     "siding contractors" => "siding",
+    "door" => "doors",
+    "entry door" => "doors",
+    "entry doors" => "doors",
     "window" => "windows",
     "window and door" => "windows",
     "window and doors" => "windows",
@@ -322,9 +329,9 @@ defmodule ColdForge.Sourcing.Discovery.Places do
   True when Google's own type or the name says this result is not the kind of
   place `segment` searched for.
 
-  Only the animal-welfare and breeder segments are checked. Those are the
-  searches Google pads with neighbours, and the ones whose email says "your
-  adoptable animals" to whoever it reaches.
+  The animal-welfare, breeder and contractor segments are checked: the
+  searches Google pads with neighbours. Contractor ones are judged by
+  `ColdForge.Sourcing.ContractorKind`. Anything else is left alone.
   """
   def wrong_kind?(segment, name, primary_type) do
     name = to_string(name)
@@ -337,6 +344,9 @@ defmodule ColdForge.Sourcing.Discovery.Places do
       :breeder ->
         name =~ @not_welfare_name or primary_type in @not_breeder
 
+      :contractor ->
+        ContractorKind.wrong_kind?(name, primary_type)
+
       :other ->
         false
     end
@@ -348,6 +358,7 @@ defmodule ColdForge.Sourcing.Discovery.Places do
     cond do
       segment =~ ~r/shelter|rescue|humane/ -> :animal_welfare
       segment =~ ~r/breeder/ -> :breeder
+      ContractorKind.contractor_search?(segment) -> :contractor
       true -> :other
     end
   end
@@ -362,6 +373,18 @@ defmodule ColdForge.Sourcing.Discovery.Places do
   def outside_region?(_place_region, nil), do: false
   def outside_region?(nil, _wanted), do: false
   def outside_region?(place_region, wanted), do: place_region != wanted
+
+  @doc """
+  True when Google's address names another country. A Michigan search reaches
+  into Ontario, whose addresses have no US state for `outside_region?/2` to
+  read, and Canada generally wants consent before a sales email.
+  """
+  def outside_us?(address) when is_binary(address) do
+    country = address |> String.split(",") |> List.last() |> String.trim()
+    country in ["Canada", "Mexico", "México"]
+  end
+
+  def outside_us?(_address), do: false
 
   @doc """
   The state a search locality is in: `"Coral Gables, FL"` → `"FL"`, and a bare
@@ -396,6 +419,9 @@ defmodule ColdForge.Sourcing.Discovery.Places do
         nil
 
       wrong_kind?(segment, name, Map.get(place, "primaryType")) ->
+        nil
+
+      outside_us?(Map.get(place, "formattedAddress")) ->
         nil
 
       outside_region?(split_address(Map.get(place, "formattedAddress")).region, region) ->

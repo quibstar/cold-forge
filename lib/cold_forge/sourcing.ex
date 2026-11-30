@@ -298,10 +298,19 @@ defmodule ColdForge.Sourcing do
   defp maybe_view(query, "email"),
     do: where(query, [o], o.status == "fetched" and is_nil(o.review_note))
 
-  # Found an address, but the site reads like something other than what the
-  # search was for. Held out of "Add all" until somebody looks.
+  # The site reads like something other than what the search was for. Held out
+  # of "Add all" until somebody looks, whether it has an address to write to
+  # or only a number to call.
   defp maybe_view(query, "review"),
-    do: where(query, [o], o.status == "fetched" and not is_nil(o.review_note))
+    do:
+      where(
+        query,
+        [o],
+        not is_nil(o.review_note) and
+          (o.status == "fetched" or
+             (o.status == "rejected" and o.reject_reason in ^@phone_reasons and
+                not is_nil(o.phone) and o.phone != ""))
+      )
 
   # A phone tab has to mean "you can phone these". It used to mean "no email
   # address was found", which is a different set: the IRS file and the licence
@@ -313,6 +322,7 @@ defmodule ColdForge.Sourcing do
       query
       |> phone_shaped()
       |> where([o], not is_nil(o.phone) and o.phone != "")
+      |> where([o], is_nil(o.review_note) or o.status == "needs_website")
 
   # The ones with nothing to call and nothing to write to. Not a failure and not
   # a bin: somebody has to find the number, and that is real work that should be
@@ -393,6 +403,10 @@ defmodule ColdForge.Sourcing do
       when r in @phone_reasons and p in [nil, ""],
       do: "no_number"
 
+  def view_of(%Org{status: "rejected", reject_reason: r, review_note: note})
+      when r in @phone_reasons and is_binary(note),
+      do: "review"
+
   def view_of(%Org{status: "rejected", reject_reason: r}) when r in @phone_reasons, do: "phone"
   def view_of(%Org{status: "rejected"}), do: "left_off"
   def view_of(%Org{status: "discovered"}), do: "checking"
@@ -462,14 +476,8 @@ defmodule ColdForge.Sourcing do
   def record_found(%Org{} = org, candidate, result, opts \\ []) do
     now = DateTime.utc_now() |> DateTime.truncate(:second)
 
-    review_note =
-      case KindCheck.check(org.segment, Keyword.get(opts, :pages, [])) do
-        {:hold, note} -> note
-        :ok -> nil
-      end
-
     attrs = %{
-      review_note: review_note,
+      review_note: review_note(org, opts),
       email: candidate.email,
       email_source_url: candidate.source_url,
       email_presentation: to_string(candidate.presentation),
@@ -493,6 +501,13 @@ defmodule ColdForge.Sourcing do
     end
   end
 
+  defp review_note(org, opts) do
+    case KindCheck.check(org.segment, Keyword.get(opts, :pages, [])) do
+      {:hold, note} -> note
+      :ok -> nil
+    end
+  end
+
   @doc """
   Clears a place held for review: somebody looked and it's what the search was
   for, so it goes back with the others and "Add all" can take it.
@@ -508,8 +523,14 @@ defmodule ColdForge.Sourcing do
   found an address, it stays: a site that has since dropped its contact page
   doesn't make a known address wrong, and this used to file places that had an
   email under "no address published".
+
+  `:pages` are the bodies read. A phone-only place is checked by them just as
+  one with an address is: most of the call list is made of these.
   """
-  def record_nothing_found(%Org{email: email} = org) when is_binary(email) and email != "" do
+  def record_nothing_found(org, opts \\ [])
+
+  def record_nothing_found(%Org{email: email} = org, _opts)
+      when is_binary(email) and email != "" do
     org
     |> Org.crawl_changeset(%{
       status: "fetched",
@@ -519,7 +540,8 @@ defmodule ColdForge.Sourcing do
     |> Repo.update()
   end
 
-  def record_nothing_found(%Org{} = org), do: reject(org, :no_address_published)
+  def record_nothing_found(%Org{} = org, opts),
+    do: reject(org, :no_address_published, %{review_note: review_note(org, opts)})
 
   @doc """
   Settles a place whose website couldn't be read after every try, so the run

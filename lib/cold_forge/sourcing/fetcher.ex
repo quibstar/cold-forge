@@ -171,13 +171,19 @@ defmodule ColdForge.Sourcing.Fetcher do
         {:error, {:not_html, type}}
 
       true ->
-        {:ok, %{status: status, body: truncate(body), content_type: type, url: url}}
+        {:ok, %{status: status, body: readable(body), content_type: type, url: url}}
     end
   end
 
   defp robots?(opts), do: Keyword.get(opts, :robots, false)
 
   defp html?(type), do: String.contains?(type, "html") or String.starts_with?(type, "text/")
+
+  # Older sites serve Latin-1, and the cut can land inside a character. Either
+  # way the bytes aren't UTF-8, and a Unicode regex raises on them: the crawl
+  # gave up after three tries and filed a site it had read as unreachable.
+  # Addresses are ASCII, so swapping the odd bytes out loses none of them.
+  defp readable(body), do: body |> truncate() |> String.replace_invalid()
 
   defp truncate(body) when is_binary(body) and byte_size(body) > @max_bytes,
     do: binary_part(body, 0, @max_bytes)
