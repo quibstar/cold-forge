@@ -10,7 +10,7 @@ defmodule ColdForge.OpenersTest do
   alias ColdForge.Openers.Claude
   alias ColdForge.Outreach.Prospect
   alias ColdForge.Sending.Renderer
-  alias ColdForge.Sourcing.{Fetcher, Politeness}
+  alias ColdForge.Sourcing.{Extractor, Fetcher, Politeness}
   alias ColdForge.Workers.WriteOpener
 
   @site """
@@ -241,6 +241,20 @@ defmodule ColdForge.OpenersTest do
                perform_job(WriteOpener, %{prospect_id: prospect.id, campaign_id: campaign.id})
 
       refute Repo.get!(Prospect, prospect.id).custom_fields["opener_arm"]
+    end
+  end
+
+  describe "a page that isn't valid UTF-8" do
+    test "is read, and so is the address on it" do
+      stub_site(@site <> "<p>Caf" <> <<0xE9>> <> " info@summit.test</p>")
+      host = fn -> "https://latin#{System.unique_integer([:positive])}.test" end
+
+      assert {:ok, text} = Openers.site_text(host.())
+      assert text =~ "metal roofs around Grand Rapids"
+
+      assert {:ok, %{body: body}} = Fetcher.fetch(host.())
+      assert String.valid?(body)
+      assert %{email: "info@summit.test"} = body |> Extractor.extract("x") |> Extractor.best()
     end
   end
 

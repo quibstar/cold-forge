@@ -100,8 +100,8 @@ defmodule ColdForge.Workers.CrawlOrg do
   # Out of pages to try: nothing published. Not a failure — it is the answer
   # for most owner-operated contractors and small rescues, and it is what puts
   # them on the call list instead.
-  defp crawl(org, [], _read_one?, _snoozes, _pages) do
-    {:ok, _} = Sourcing.record_nothing_found(org)
+  defp crawl(org, [], _read_one?, _snoozes, pages) do
+    {:ok, _} = Sourcing.record_nothing_found(org, pages: pages)
     :ok
   end
 
