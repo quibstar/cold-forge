@@ -89,6 +89,24 @@ defmodule ColdForgeWeb.FlyerHTML do
         check_bg: "#EAB308",
         check_fg: "#0F172A"
       }
+    },
+    # Pet CoParenting's rose, darkened a step from the site's so white band
+    # text stays readable in print.
+    "petcoparenting" => %{
+      logo: {"/images/flyers/petcoparenting-logo.png", "Pet CoParenting"},
+      photo: "/images/flyers/petcoparenting-photo.webp",
+      photo_alt: "Two people sitting on a bed with their dogs",
+      photo_position: "72% 50%",
+      back_greeting: "For everyone at",
+      recipient: "your business",
+      colors: %{
+        accent_text: "#BE123C",
+        band_bg: "#E11D48",
+        band_fg: "#FFFFFF",
+        accent_on_dark: "#FDA4AF",
+        check_bg: "#E11D48",
+        check_fg: "#FFFFFF"
+      }
     }
   }
 

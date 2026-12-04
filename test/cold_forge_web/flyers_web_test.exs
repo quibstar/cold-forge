@@ -87,6 +87,21 @@ defmodule ColdForgeWeb.FlyersWebTest do
       assert html =~ ~s(id="flyer-#{placement.code}")
     end
 
+    test "a Pet CoParenting project prints in its own logo, photo and rose", %{conn: conn} do
+      project = project_fixture(name: "Pet CoParenting", slug: "petcoparenting")
+
+      html =
+        conn
+        |> log_in_user(user_fixture())
+        |> get(~p"/admin/p/#{project.id}/flyers/print?#{[mode: "shop"]}")
+        |> html_response(200)
+
+      assert html =~ "/images/flyers/petcoparenting-logo.png"
+      assert html =~ "/images/flyers/petcoparenting-photo.webp"
+      assert html =~ "--band-bg: #E11D48;"
+      refute html =~ "exteriorpro-avatar"
+    end
+
     test "for a print shop, one sheet with the QR square empty", %{
       conn: conn,
       project: project,
