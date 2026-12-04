@@ -28,7 +28,7 @@ defmodule ColdForge.Inbox do
   alias ColdForge.Outreach
   alias ColdForge.Outreach.{Message, Project, Prospect}
   alias ColdForge.Tracking.TrackedLink
-  alias ColdForge.Inbox.Reply
+  alias ColdForge.Inbox.{Reply, ReplyAnswer}
   alias ColdForge.Repo
 
   @doc """
@@ -117,7 +117,8 @@ defmodule ColdForge.Inbox do
           matched_by: matched_by,
           automated: automated?(params),
           received_at: DateTime.truncate(received_at, :second),
-          external_id: params[:external_id]
+          external_id: params[:external_id],
+          rfc_message_id: params[:rfc_message_id]
         }
 
         if already_recorded?(params[:external_id]) do
@@ -252,9 +253,27 @@ defmodule ColdForge.Inbox do
         |> preload(:prospect)
         |> Repo.one()
         |> case do
-          nil -> nil
+          nil -> match_by_answer_id(ids)
           message -> {message.prospect, message}
         end
+    end
+  end
+
+  # A reply to an answer we sent from the Replies page. Our answer's References
+  # names the original send too, so this is only reached when a mail app keeps
+  # In-Reply-To and drops the rest.
+  defp match_by_answer_id(ids) do
+    from(a in ReplyAnswer,
+      join: r in assoc(a, :reply),
+      where: a.rfc_message_id in ^ids,
+      order_by: [desc: a.inserted_at],
+      limit: 1,
+      preload: [reply: [:prospect, :message]]
+    )
+    |> Repo.one()
+    |> case do
+      nil -> nil
+      answer -> {answer.reply.prospect, answer.reply.message}
     end
   end
 
@@ -333,16 +352,48 @@ defmodule ColdForge.Inbox do
 
   ## Reading them
 
+  @doc """
+  A project's replies, newest first. `waiting: true` keeps only the ones still
+  needing an answer (see `Reply.waiting?/1`).
+  """
   def list_replies(project_id, limit \\ 100, opts \\ []) do
     from(r in Reply,
       join: p in assoc(r, :prospect),
       where: p.project_id == ^project_id,
       order_by: [desc: r.received_at],
       limit: ^limit,
-      preload: [prospect: p, message: []]
+      preload: [prospect: p, message: [], answers: []]
     )
+    |> then(fn q -> if opts[:waiting], do: waiting(q), else: q end)
     |> ColdForge.Markets.within(opts[:market_id], :prospect_id)
     |> Repo.all()
+  end
+
+  @doc "How many replies on this project still need an answer."
+  def waiting_count(project_id, opts \\ []) do
+    from(r in Reply,
+      join: p in assoc(r, :prospect),
+      where: p.project_id == ^project_id,
+      select: count(r.id)
+    )
+    |> waiting()
+    |> ColdForge.Markets.within(opts[:market_id], :prospect_id)
+    |> Repo.one()
+  end
+
+  defp waiting(query) do
+    where(query, [r], not r.automated and is_nil(r.answered_at) and is_nil(r.dismissed_at))
+  end
+
+  def get_reply!(id), do: Repo.get!(Reply, id)
+
+  @doc "Which of these addresses are on the suppression list."
+  def suppressed_emails(emails) do
+    emails = emails |> Enum.reject(&is_nil/1) |> Enum.map(&String.downcase/1) |> Enum.uniq()
+
+    from(s in ColdForge.Outreach.Suppression, where: s.email in ^emails, select: s.email)
+    |> Repo.all()
+    |> MapSet.new()
   end
 
   def list_replies_for_prospect(prospect_id) do

@@ -125,6 +125,17 @@ defmodule ColdForgeWeb.InboundController do
           header(mail, "references")
         ]),
       headers: params["headers"] || headers_map(mail),
+      # Their email's own Message-ID, so an answer from the Replies page lands
+      # in the same thread. Distinct from `external_id`, which for SES is the
+      # provider's handle and never appears in anybody's inbox.
+      rfc_message_id:
+        first_present([
+          get_in(mail, ["commonHeaders", "messageId"]),
+          header(mail, "message-id"),
+          get_in(params, ["headers", "Message-ID"]),
+          get_in(params, ["headers", "Message-Id"]),
+          params["Message-Id"]
+        ]),
       external_id:
         first_present([
           params["external_id"],

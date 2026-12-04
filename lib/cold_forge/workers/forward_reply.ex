@@ -52,6 +52,21 @@ defmodule ColdForge.Workers.ForwardReply do
             ColdForgeWeb.Endpoint.url() <> "/admin/p/#{project.id}/prospects/#{id}/edit"
       end
 
+    # Answering from the Replies page keeps the thread on the address they were
+    # written from and marks the reply answered; answering this email does
+    # neither, so it is offered second.
+    answer =
+      case args["prospect_id"] do
+        nil ->
+          "Reply to this email to answer them directly."
+
+        _ ->
+          "Answer in Cold Forge: " <>
+            ColdForgeWeb.Endpoint.url() <>
+            "/admin/p/#{project.id}/replies\n" <>
+            "Or reply to this email (it won't show as answered there)."
+      end
+
     """
     #{args["from"]} replied:
 
@@ -59,7 +74,7 @@ defmodule ColdForge.Workers.ForwardReply do
 
     ---
     #{link}
-    Reply to this email to answer them directly.
+    #{answer}
     """
   end
 
