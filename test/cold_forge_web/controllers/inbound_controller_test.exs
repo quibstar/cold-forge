@@ -68,7 +68,10 @@ defmodule ColdForgeWeb.InboundControllerTest do
           "mail" => %{
             "source" => "sam@riveraroofing.com",
             "messageId" => "ses-1",
-            "commonHeaders" => %{"subject" => "Re: Quick question"},
+            "commonHeaders" => %{
+              "subject" => "Re: Quick question",
+              "messageId" => "<CAx9@mail.gmail.com>"
+            },
             "headers" => [
               %{"name" => "In-Reply-To", "value" => "<#{ctx.message.rfc_message_id}>"}
             ]
@@ -76,6 +79,10 @@ defmodule ColdForgeWeb.InboundControllerTest do
         })
 
       assert %{"matched_by" => "exact"} = json_response(conn, 200)
+      # Their own Message-ID is kept so an answer can thread under it; SES's
+      # handle stays the dedupe key.
+      reply = Repo.get_by!(ColdForge.Inbox.Reply, external_id: "ses-1")
+      assert reply.rfc_message_id == "CAx9@mail.gmail.com"
     end
 
     test "reads it through the real SNS envelope", ctx do
