@@ -70,6 +70,12 @@ if opener_model = System.get_env("OPENER_MODEL") do
   config :cold_forge, opener_model: opener_model
 end
 
+# The model that reads an owner's name off a website when the free patterns
+# find nothing. Defaults to claude-haiku-5-5 (ColdForge.Owners.Claude).
+if owner_model = System.get_env("OWNER_MODEL") do
+  config :cold_forge, owner_model: owner_model
+end
+
 if reoon_key = System.get_env("REOON_API_KEY") do
   config :cold_forge, reoon_api_key: reoon_key
 end
