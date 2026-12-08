@@ -98,6 +98,10 @@ defmodule ColdForge.Owners.Claude do
     Rules:
     - Never guess. A name with no owner role next to it is not enough: names in reviews, \
     testimonials, staff lists, crew bios or blog bylines are not the owner.
+    - It must be who owns or runs it now. "Founded in 1954 by Armando" names a founder from \
+    long ago, not the owner today, unless the site says they still run it.
+    - A business, website builder or product name is not a person ("Sites Direct", \
+    "Powered by ...", "Amish-led").
     - If several owners are named, give the first one.
     - If only a first name is given ("I'm Dave, the owner"), give it and leave last_name empty.
     - "title" is the role as the site words it (Owner, Founder, President, CEO, Co-Owner).

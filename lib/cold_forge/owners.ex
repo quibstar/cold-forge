@@ -227,8 +227,28 @@ defmodule ColdForge.Owners do
       not String.contains?(site, quoted) -> {:rejected, "quote not on the site"}
       not word_in?(quoted, first) -> {:rejected, "first name not in the quote"}
       last != "" and not word_in?(quoted, last) -> {:rejected, "last name not in the quote"}
+      old_founder?(quoted) -> {:rejected, "founded long ago, not said to run it now"}
       true -> :ok
     end
+  end
+
+  # "Founded in 1954 by Armando and Maria" names who started the business, not
+  # who runs it now. Past this many years, a founding on its own isn't enough;
+  # "founded it in 1990 and still runs it" or "owner" in the same words is.
+  @founder_years 25
+
+  defp old_founder?(quoted) do
+    founded? = Regex.match?(~r/\b(founded|started|established|began)\b/i, quoted)
+    still? = Regex.match?(~r/\b(owner|owns|president|ceo|runs|still|today|currently)\b/i, quoted)
+
+    oldest =
+      ~r/\b(1[89]\d\d|20\d\d)\b/
+      |> Regex.scan(quoted, capture: :all_but_first)
+      |> Enum.map(fn [year] -> String.to_integer(year) end)
+      |> Enum.min(fn -> nil end)
+
+    founded? and not still? and is_integer(oldest) and
+      Date.utc_today().year - oldest > @founder_years
   end
 
   defp name_shaped?(name),

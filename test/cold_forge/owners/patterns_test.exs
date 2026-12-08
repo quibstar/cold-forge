@@ -37,6 +37,17 @@ defmodule ColdForge.Owners.PatternsTest do
     assert name("Family Owned, Owner Operated") == nil
   end
 
+  test "a credit or a phrase shaped like a name is not a name" do
+    assert name("Website by\nSites Direct\nOwner Login") == nil
+    assert name("Quality you expect from a standard Amish-led, owner operated crew.") == nil
+    assert name("Standard Amish-led, owner") == nil
+  end
+
+  test "an uncommon first name is left for Claude" do
+    assert name("Tren Hundley\nOwner") == nil
+    assert name("Dave Kowalski-Brown\nOwner") == {"Dave", "Kowalski-Brown", "Owner"}
+  end
+
   test "a customer in a testimonial is not the owner" do
     assert name("\"Great job on our roof!\" - Home Owner Mike Johnson") == nil
     assert name("Mike did a great job. Sarah Peters, Grand Rapids") == nil

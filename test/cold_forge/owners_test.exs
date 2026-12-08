@@ -157,6 +157,34 @@ defmodule ColdForge.OwnersTest do
       assert Repo.reload!(prospect).first_name == nil
     end
 
+    test "a founder from long ago isn't taken for today's owner", %{project: p} do
+      stub_site(%{"/" => page("<p>Summit was founded in 1954 by Armando and Maria Rossi.</p>")})
+
+      stub_claude(%{
+        found: true,
+        first_name: "Armando",
+        last_name: "Rossi",
+        title: "Founder",
+        quote: "Summit was founded in 1954 by Armando and Maria Rossi."
+      })
+
+      prospect = unnamed(p)
+      assert {:ok, "rejected"} = Owners.find(prospect)
+      assert Repo.reload!(prospect).first_name == nil
+    end
+
+    test "a founding that says they still run it counts" do
+      assert :ok =
+               Owners.check(
+                 %{
+                   first_name: "Rick",
+                   last_name: "Hansen",
+                   quote: "Founded in 1988 by Rick Hansen, who still runs every job."
+                 },
+                 "Founded in 1988 by Rick Hansen, who still runs every job."
+               )
+    end
+
     test "nothing named: none, and nothing changes", %{project: p} do
       stub_site(%{"/" => page("<p>We're a family business.</p>")})
       stub_claude(%{found: false, first_name: "", last_name: "", title: "", quote: ""})
