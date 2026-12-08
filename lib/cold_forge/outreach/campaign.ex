@@ -40,6 +40,9 @@ defmodule ColdForge.Outreach.Campaign do
     # Writes a one-line opener from each new person's own website for half of
     # them, as a test against the plain email. See `ColdForge.Openers`.
     field :personal_openers, :boolean, default: false
+    # Looks up the owner's name on each new person's website, so the first
+    # email can say "Hi John" instead of "Hi there". See `ColdForge.Owners`.
+    field :find_owners, :boolean, default: false
 
     belongs_to :project, ColdForge.Outreach.Project
     # The campaign (in the screens' sense) this sequence belongs to. Optional:
@@ -81,7 +84,8 @@ defmodule ColdForge.Outreach.Campaign do
       :ramp_per_day,
       :max_daily_cap,
       :from_email,
-      :personal_openers
+      :personal_openers,
+      :find_owners
     ])
     |> trim_change(:from_email)
     |> validate_required([:project_id, :name])

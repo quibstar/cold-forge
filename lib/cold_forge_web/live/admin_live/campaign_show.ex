@@ -34,6 +34,7 @@ defmodule ColdForgeWeb.AdminLive.CampaignShow do
     |> assign(:enrollments, Outreach.list_enrollments(campaign.id))
     |> assign(:people, Outreach.count_enrollments_by_status(campaign.id))
     |> assign(:stats, Outreach.campaign_stats(campaign.id))
+    |> assign(:owners, ColdForge.Owners.counts(campaign.id))
   end
 
   @impl true
@@ -265,6 +266,23 @@ defmodule ColdForgeWeb.AdminLive.CampaignShow do
     end
   end
 
+  # Owner names: read each business's site for the owner's name before their
+  # first email. Turning it on queues everyone not yet emailed; turning it off
+  # stops new lookups, and names already found stay.
+  def handle_event("toggle_owners", _params, socket) do
+    on? = not socket.assigns.campaign.find_owners
+    {:ok, campaign} = Outreach.update_campaign(socket.assigns.campaign, %{find_owners: on?})
+
+    message =
+      if on? do
+        "Owner names on. Looking up #{ColdForge.Owners.queue(campaign)} people now."
+      else
+        "Owner names off. Names already found stay."
+      end
+
+    {:noreply, socket |> put_flash(:info, message) |> load()}
+  end
+
   def handle_event("toggle_branding", _params, socket) do
     {:ok, _} =
       Outreach.update_campaign(socket.assigns.campaign, %{
@@ -320,6 +338,17 @@ defmodule ColdForgeWeb.AdminLive.CampaignShow do
           <.icon name="hero-sparkles" class="size-4" /> Personal openers
           <span :if={@campaign.personal_openers} class="badge badge-xs badge-primary">on</span>
         </.link>
+        <button
+          phx-click="toggle_owners"
+          class="btn btn-sm btn-ghost"
+          title="Read each business's website for the owner's name before their first email"
+        >
+          <.icon name="hero-user-circle" class="size-4" /> Owner names
+          <span :if={@campaign.find_owners} class="badge badge-xs badge-primary">on</span>
+          <span :if={@owners != %{}} class="text-xs text-base-content/60">
+            {Map.get(@owners, "found", 0)} found of {@owners |> Map.values() |> Enum.sum()}
+          </span>
+        </button>
         <button :if={@campaign.status != "active"} phx-click="start" class="btn btn-sm btn-primary">
           <.icon name="hero-play" class="size-4" /> Start
         </button>
