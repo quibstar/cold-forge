@@ -251,6 +251,28 @@ defmodule ColdForge.OwnersTest do
       assert length(all_enqueued(worker: FindOwner)) == 1
     end
 
+    test "a lookup that keeps failing is settled, not queued again", %{project: p} do
+      stub_site(%{"/" => page("<p>We're a family business.</p>")})
+
+      Req.Test.stub(ColdForge.Openers.Claude, fn conn ->
+        Req.Test.json(conn, %{
+          "model" => "claude-haiku-5-5",
+          "stop_reason" => "max_tokens",
+          "content" => [%{"type" => "text", "text" => "{\"found\": tr"}],
+          "usage" => %{"input_tokens" => 900, "output_tokens" => 1000}
+        })
+      end)
+
+      prospect = unnamed(p)
+
+      assert {:error, :unreadable_answer} =
+               perform_job(FindOwner, %{prospect_id: prospect.id}, attempt: 1)
+
+      Politeness.reset()
+      assert :ok = perform_job(FindOwner, %{prospect_id: prospect.id}, attempt: 4)
+      assert field(prospect, "owner_status") == "error"
+    end
+
     test "the worker records the result", %{project: p} do
       stub_site(%{"/" => page("<p>Owner: Dave Kowalski</p>")})
       no_claude()

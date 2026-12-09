@@ -72,7 +72,7 @@ defmodule ColdForge.Owners.Claude do
       ],
       json: %{
         model: model(),
-        max_tokens: 400,
+        max_tokens: 1_000,
         output_config: %{format: %{type: "json_schema", schema: @schema}},
         system: system_prompt(about),
         messages: [%{role: "user", content: user_prompt(site_text)}]
@@ -122,6 +122,13 @@ defmodule ColdForge.Owners.Claude do
 
   defp answer(%{"stop_reason" => "refusal"}), do: {:ok, :none}
 
+  # Cut off before the JSON closed: nothing usable, and asking again gets the
+  # same long answer.
+  defp answer(%{"stop_reason" => "max_tokens"}) do
+    Logger.warning("owner: answer cut off at max_tokens")
+    {:error, :unreadable_answer}
+  end
+
   defp answer(%{"content" => content}) when is_list(content) do
     text =
       content
@@ -142,6 +149,7 @@ defmodule ColdForge.Owners.Claude do
         {:ok, :none}
 
       _ ->
+        Logger.warning("owner: unreadable answer: #{String.slice(text, 0, 300)}")
         {:error, :unreadable_answer}
     end
   end

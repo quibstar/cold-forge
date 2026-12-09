@@ -117,6 +117,12 @@ defmodule ColdForge.Owners do
 
   ## Looking one up
 
+  @doc "Settles a lookup that kept failing, so it isn't queued again."
+  def give_up(%Prospect{} = prospect, reason) do
+    Logger.warning("owner: giving up on #{prospect.id}: #{inspect(reason)}")
+    record(prospect, %{"owner_status" => "error", "owner_note" => inspect(reason)})
+  end
+
   @doc """
   Looks up one person's owner and records what happened.
 
