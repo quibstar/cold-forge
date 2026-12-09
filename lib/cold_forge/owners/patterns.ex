@@ -14,6 +14,8 @@ defmodule ColdForge.Owners.Patterns do
   line under it is the commonest layout on an about page.
   """
 
+  alias ColdForge.Owners.FirstNames
+
   # Roles that mean the person owns or runs the business. A general manager
   # or an estimator doesn't decide on software, so they aren't here.
   @title ~S"(?i:(?:co-?)?owner|(?:co-?)?founder|president|ceo|c\.e\.o\.|proprietor)"
@@ -23,8 +25,10 @@ defmodule ColdForge.Owners.Patterns do
   # First name, an optional middle initial, last name. Capitalised the way a
   # site writes a person's name; "JOHN SMITH" in a shouty heading is missed,
   # which is the safe way to be wrong.
-  @word ~S"[A-Z][a-z]+(?:[-'][A-Z]?[a-z]+)?"
-  @last ~S"(?:Mc|Mac|O'|De|Van )?[A-Z][a-z]+(?:[-'][A-Z]?[a-z]+)?"
+  # A hyphen joins two capitalised names ("Kowalski-Brown"), never a word
+  # ("Amish-led").
+  @word ~S"[A-Z][a-z]+(?:-[A-Z][a-z]+|'[A-Z]?[a-z]+)?"
+  @last ~S"(?:Mc|Mac|O'|De|Van )?[A-Z][a-z]+(?:-[A-Z][a-z]+|'[A-Z]?[a-z]+)?"
   @name "(#{@word})(?:\\s+[A-Z]\\.?)?\\s+(#{@last})"
 
   # Between a name and its title: a comma, a dash, a bar, a colon, a slash, an
@@ -67,7 +71,8 @@ defmodule ColdForge.Owners.Patterns do
     elite pro pros mr mrs ms dr view more read learn project projects gallery reviews review
     privacy policy terms copyright rights reserved services residential commercial metal
     shingle shingles tile vinyl seamless replacement installation energy star new old
-    christmas lights texas florida michigan
+    christmas lights texas florida michigan sites site direct standard web design designs
+    media marketing digital powered amish led
   )
 
   @doc """
@@ -107,10 +112,13 @@ defmodule ColdForge.Owners.Patterns do
     end
   end
 
+  # A common first name, and nothing in it that's a word on a contractor's
+  # site. An uncommon first name isn't wrong, but it's left to Claude, which
+  # reads the sentence around it (`ColdForge.Owners.FirstNames`).
   defp name?(first, last) do
     words = [first | String.split(last, ~r/[\s\-']/, trim: true)]
 
-    first != last and
+    first != last and FirstNames.common?(first) and
       not Enum.any?(words, &(String.downcase(&1) in @not_names))
   end
 
