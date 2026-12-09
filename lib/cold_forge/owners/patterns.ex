@@ -73,6 +73,7 @@ defmodule ColdForge.Owners.Patterns do
     shingle shingles tile vinyl seamless replacement installation energy star new old
     christmas lights texas florida michigan sites site direct standard web design designs
     media marketing digital powered amish led vice assistant executive property properties
+    co
   )
 
   @doc """
