@@ -560,14 +560,18 @@ defmodule ColdForgeWeb.CoreComponents do
   to and "Next" is not. A long run of pages collapses to a single ellipsis, so
   the control is about as wide at three hundred pages as at three.
 
-  The caller handles `"page"` with `phx-value-to` of `"prev"`, `"next"`, or a
-  page number.
+  The caller handles `"page"` (or `event`) with `phx-value-to` of `"prev"`,
+  `"next"`, or a page number.
   """
   attr :page, :integer, required: true
   attr :pages, :integer, required: true
   attr :total, :integer, required: true, doc: "rows in the whole list, not on this page"
   attr :per_page, :integer, required: true
   attr :class, :any, default: nil
+
+  attr :event, :string,
+    default: "page",
+    doc: "the event the buttons send, for a page with two lists that page apart"
 
   def pagination(assigns) do
     assigns = assign(assigns, :window, page_window(assigns.page, assigns.pages))
@@ -582,7 +586,7 @@ defmodule ColdForgeWeb.CoreComponents do
         <button
           type="button"
           class="join-item btn btn-sm"
-          phx-click="page"
+          phx-click={@event}
           phx-value-to="prev"
           disabled={@page <= 1}
           aria-label="Previous page"
@@ -598,7 +602,7 @@ defmodule ColdForgeWeb.CoreComponents do
             entry == @page && "btn-active",
             entry == :gap && "btn-disabled"
           ]}
-          phx-click={entry != :gap && "page"}
+          phx-click={entry != :gap && @event}
           phx-value-to={entry != :gap && entry}
           disabled={entry == :gap}
           aria-current={entry == @page && "page"}
@@ -610,7 +614,7 @@ defmodule ColdForgeWeb.CoreComponents do
         <button
           type="button"
           class="join-item btn btn-sm"
-          phx-click="page"
+          phx-click={@event}
           phx-value-to="next"
           disabled={@page >= @pages}
           aria-label="Next page"

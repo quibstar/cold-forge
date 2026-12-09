@@ -38,4 +38,22 @@ defmodule ColdForgeWeb.DoNotContactLiveTest do
     live |> element("#dnc-#{entry.id} button") |> render_click()
     refute has_element?(live, "#dnc-#{entry.id}")
   end
+
+  test "shows the project and a count, and pages a long list", %{conn: conn, project: project} do
+    for n <- 1..55 do
+      name = "Company #{String.pad_leading(to_string(n), 2, "0")}"
+      {:ok, _} = ColdForge.DoNotContact.add(project.id, %{"name" => name})
+    end
+
+    {:ok, live, html} = live(conn, ~p"/admin/p/#{project.id}/prospects/do-not-contact")
+
+    assert html =~ "ExteriorPro"
+    assert has_element?(live, "#dnc-count", "55 companies")
+    assert has_element?(live, "#dnc-entries", "Company 50")
+    refute has_element?(live, "#dnc-entries", "Company 51")
+
+    live |> element("button[aria-label='Page 2']") |> render_click()
+    assert has_element?(live, "#dnc-entries", "Company 55")
+    refute has_element?(live, "#dnc-entries", "Company 01")
+  end
 end
