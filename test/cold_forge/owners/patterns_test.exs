@@ -48,6 +48,12 @@ defmodule ColdForge.Owners.PatternsTest do
     assert name("Jake Vice President") == nil
   end
 
+  test "a co- title is not a last name" do
+    assert name("Kris Co-Founder & CEO") == nil
+    assert name("Mike Dias-Co-Founder") == nil
+    assert name("Matt Jones, Co-Founder") == {"Matt", "Jones", "Co-founder"}
+  end
+
   test "an uncommon first name is left for Claude" do
     assert name("Tren Hundley\nOwner") == nil
     assert name("Dave Kowalski-Brown\nOwner") == {"Dave", "Kowalski-Brown", "Owner"}
