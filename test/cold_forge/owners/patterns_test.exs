@@ -43,6 +43,11 @@ defmodule ColdForge.Owners.PatternsTest do
     assert name("Standard Amish-led, owner") == nil
   end
 
+  test "a reviewer who owns a property, and a vice president, aren't the owner" do
+    assert name("\"They replaced every window in a day.\"\nSarah T. Property Owner") == nil
+    assert name("Jake Vice President") == nil
+  end
+
   test "an uncommon first name is left for Claude" do
     assert name("Tren Hundley\nOwner") == nil
     assert name("Dave Kowalski-Brown\nOwner") == {"Dave", "Kowalski-Brown", "Owner"}
