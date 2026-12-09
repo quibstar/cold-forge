@@ -56,6 +56,7 @@ defmodule ColdForgeWeb.AdminLive.Prospects do
     |> assign(:breadcrumbs, prospect_crumbs(socket))
     |> assign(:prospect, prospect)
     |> assign(:messages, Outreach.list_messages_for_prospect(prospect.id))
+    |> assign(:contact, ColdForge.Contacts.for_prospect(prospect.id))
     |> assign_form(Outreach.change_prospect(prospect))
   end
 
@@ -157,6 +158,15 @@ defmodule ColdForgeWeb.AdminLive.Prospects do
      socket
      |> put_flash(:info, "Reply undone. Their campaign picks up at the next send window.")
      |> load_prospects()}
+  end
+
+  def handle_event("save_contact", _params, socket) do
+    {:ok, contact} = ColdForge.Contacts.save(socket.assigns.prospect)
+
+    {:noreply,
+     socket
+     |> assign(:contact, contact)
+     |> put_flash(:info, "Saved as a contact. Their drips are stopped.")}
   end
 
   def handle_event("delete", %{"id" => id}, socket) do
@@ -402,6 +412,35 @@ defmodule ColdForgeWeb.AdminLive.Prospects do
       </div>
 
       <div :if={@live_action == :edit} class="space-y-4">
+        <div id="prospect-contact" class="card bg-base-100 shadow-sm">
+          <div class="card-body py-4 flex-row items-center justify-between gap-3">
+            <div class="text-sm">
+              <%= if @contact do %>
+                <span class="badge badge-sm badge-success gap-1">
+                  <.icon name="hero-star" class="size-3" />
+                  {ColdForge.Contacts.Contact.label(@contact.status)}
+                </span>
+                <span :if={@contact.follow_up_on} class="text-xs opacity-60 ml-1">
+                  follow up {Calendar.strftime(@contact.follow_up_on, "%b %-d, %Y")}
+                </span>
+              <% else %>
+                <span class="opacity-60">Interested, or asked to hear back later?</span>
+              <% end %>
+            </div>
+            <%= if @contact do %>
+              <.link navigate={@base <> "/contacts"} class="btn btn-xs btn-ghost">Contacts</.link>
+            <% else %>
+              <button
+                id="save-contact"
+                phx-click="save_contact"
+                class="btn btn-xs btn-primary btn-outline"
+              >
+                <.icon name="hero-star" class="size-3.5" /> Save as contact
+              </button>
+            <% end %>
+          </div>
+        </div>
+
         <div class="card bg-base-100 shadow-sm">
           <div class="card-body">
             <h2 class="card-title text-base">Merge tags</h2>

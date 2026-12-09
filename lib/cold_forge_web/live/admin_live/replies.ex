@@ -46,6 +46,10 @@ defmodule ColdForgeWeb.AdminLive.Replies do
     |> assign(:waiting, Inbox.waiting_count(socket.assigns.project_id, opts))
     |> assign(:people, Inbox.replied_count(socket.assigns.project_id, opts))
     |> assign(
+      :contacts,
+      MapSet.new(ColdForge.Contacts.prospect_ids(Enum.map(replies, & &1.prospect_id)))
+    )
+    |> assign(
       :suppressed,
       Inbox.suppressed_emails(Enum.flat_map(replies, &[&1.from_email, &1.prospect.email]))
     )
@@ -98,6 +102,21 @@ defmodule ColdForgeWeb.AdminLive.Replies do
          |> assign(:form, answer_form(body))
          |> load()}
     end
+  end
+
+  # Someone worth following up by hand: onto the Contacts list, out of cold
+  # email. Saving is all it takes; status, date and a note go on there.
+  def handle_event("save_contact", %{"id" => id}, socket) do
+    reply = id |> Inbox.get_reply!() |> ColdForge.Repo.preload(:prospect)
+    {:ok, _} = ColdForge.Contacts.save(reply.prospect, %{}, reply_id: reply.id)
+
+    {:noreply,
+     socket
+     |> put_flash(
+       :info,
+       "Saved #{reply.prospect.company || Prospect.display_name(reply.prospect)} as a contact. Add a follow-up date on Contacts."
+     )
+     |> load()}
   end
 
   def handle_event("dismiss", %{"id" => id}, socket) do
@@ -321,6 +340,23 @@ defmodule ColdForgeWeb.AdminLive.Replies do
                   <.icon name="hero-arrow-uturn-left" class="size-3.5" /> Reply
                 </button>
               <% end %>
+              <button
+                :if={not MapSet.member?(@contacts, reply.prospect_id)}
+                id={"save-contact-#{reply.id}"}
+                phx-click="save_contact"
+                phx-value-id={reply.id}
+                class="btn btn-xs btn-ghost"
+                title="Interested, or asked to hear back later: keep them on the Contacts list"
+              >
+                <.icon name="hero-star" class="size-3.5" /> Save as contact
+              </button>
+              <.link
+                :if={MapSet.member?(@contacts, reply.prospect_id)}
+                navigate={@base <> "/contacts"}
+                class="badge badge-sm badge-success gap-1"
+              >
+                <.icon name="hero-star" class="size-3" /> Contact
+              </.link>
               <button
                 :if={Reply.waiting?(reply)}
                 id={"dismiss-#{reply.id}"}

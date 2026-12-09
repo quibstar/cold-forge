@@ -362,7 +362,8 @@ defmodule ColdForgeWeb.Layouts do
       {"Default flyer", "/flyers", "hero-printer"},
       {"Call scripts", "/scripts", "hero-document-text"},
       {"All people", "/prospects", "hero-users"},
-      {"All replies", "/replies", "hero-inbox-arrow-down"}
+      {"All replies", "/replies", "hero-inbox-arrow-down"},
+      {"Contacts", "/contacts", "hero-star"}
     ]
   end
 

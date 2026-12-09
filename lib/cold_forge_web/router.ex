@@ -164,6 +164,7 @@ defmodule ColdForgeWeb.Router do
         live base <> "/flyers", AdminLive.Flyers, :index
         live base <> "/flyers/:id/edit", AdminLive.Flyers, :edit
         live base <> "/replies", AdminLive.Replies, :index
+        live base <> "/contacts", AdminLive.Contacts, :index
         live base <> "/activity", AdminLive.Messages, :index
         live base <> "/activity/:id", AdminLive.Messages, :show
       end

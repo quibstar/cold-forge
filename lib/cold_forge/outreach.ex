@@ -641,6 +641,10 @@ defmodule ColdForge.Outreach do
       ColdForge.DoNotContact.match(prospect.project_id, prospect) ->
         {:error, :do_not_contact}
 
+      # Someone you're talking to yourself (ColdForge.Contacts).
+      ColdForge.Contacts.open?(prospect) ->
+        {:error, :contact}
+
       campaign.steps == [] ->
         {:error, :no_steps}
 

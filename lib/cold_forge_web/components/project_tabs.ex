@@ -63,6 +63,7 @@ defmodule ColdForgeWeb.ProjectTabs do
       {"Postcards", base <> "/postcards", "hero-envelope-open"},
       {"Flyers", base <> "/flyers", "hero-printer"},
       {"Replies", base <> "/replies", "hero-inbox-arrow-down"},
+      {"Contacts", base <> "/contacts", "hero-star"},
       {"Activity", base <> "/activity", "hero-envelope"}
     ]
   end

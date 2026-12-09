@@ -1,0 +1,355 @@
+defmodule ColdForgeWeb.AdminLive.Contacts do
+  @moduledoc """
+  A project's warm people: interested, or asked to be contacted later. See
+  `ColdForge.Contacts`.
+
+  Due ones (their follow-up date has come) come first. Each row edits in
+  place: status, follow-up date and a note. People are added from a reply
+  ("Save as contact"), from their own page, or by name here.
+  """
+  use ColdForgeWeb, :live_view
+
+  import ColdForgeWeb.ProjectTabs
+
+  alias ColdForge.Contacts
+  alias ColdForge.Contacts.Contact
+  alias ColdForge.Outreach
+  alias ColdForge.Outreach.Prospect
+
+  @impl true
+  def mount(%{"project_id" => project_id}, _session, socket) do
+    {:ok,
+     socket
+     |> assign(:project_id, project_id)
+     |> assign(:page_title, "Contacts")
+     |> assign(:breadcrumbs, [{"Projects", ~p"/admin/projects"}])
+     |> assign(:show, :open)
+     |> assign(:editing, nil)
+     |> assign(:form, nil)
+     |> assign(:query, "")
+     |> assign(:matches, [])
+     |> load()}
+  end
+
+  defp load(socket) do
+    opts = [market_id: socket.assigns.market_id]
+    project_id = socket.assigns.project_id
+
+    socket
+    |> assign(
+      :contacts,
+      Contacts.list(project_id, Keyword.put(opts, :done, socket.assigns.show == :done))
+    )
+    |> assign(:counts, Contacts.counts(project_id, opts))
+  end
+
+  @impl true
+  def handle_event("show", %{"show" => show}, socket) do
+    show = if show == "done", do: :done, else: :open
+    {:noreply, socket |> assign(show: show, editing: nil, form: nil) |> load()}
+  end
+
+  def handle_event("search", %{"query" => query}, socket) do
+    matches =
+      if String.length(String.trim(query)) < 2,
+        do: [],
+        else:
+          Contacts.search_prospects(socket.assigns.project_id, query,
+            market_id: socket.assigns.market_id
+          )
+
+    {:noreply, assign(socket, query: query, matches: matches)}
+  end
+
+  def handle_event("add", %{"id" => prospect_id}, socket) do
+    prospect = Outreach.get_prospect!(prospect_id)
+
+    if prospect.project_id != socket.assigns.project_id, do: raise(Ecto.NoResultsError)
+
+    {:ok, contact} = Contacts.save(prospect, %{status: "interested"})
+
+    {:noreply,
+     socket
+     |> put_flash(
+       :info,
+       "#{prospect.company || Prospect.display_name(prospect)} is a contact. Their drips are stopped."
+     )
+     |> assign(query: "", matches: [], show: :open)
+     |> load()
+     |> edit(contact)}
+  end
+
+  def handle_event("edit", %{"id" => id}, socket) do
+    {:noreply, edit(socket, Contacts.get!(id))}
+  end
+
+  def handle_event("cancel", _params, socket) do
+    {:noreply, assign(socket, editing: nil, form: nil)}
+  end
+
+  def handle_event("validate", %{"contact" => params}, socket) do
+    form =
+      Contacts.get!(socket.assigns.editing)
+      |> Contacts.change(params)
+      |> Map.put(:action, :validate)
+      |> to_form()
+
+    {:noreply, assign(socket, :form, form)}
+  end
+
+  def handle_event("save", %{"contact" => params}, socket) do
+    case Contacts.update(Contacts.get!(socket.assigns.editing), params) do
+      {:ok, _contact} ->
+        {:noreply, socket |> assign(editing: nil, form: nil) |> load()}
+
+      {:error, changeset} ->
+        {:noreply, assign(socket, :form, to_form(changeset))}
+    end
+  end
+
+  def handle_event("done", %{"id" => id}, socket) do
+    {:ok, _} = id |> Contacts.get!() |> Contacts.update(%{status: "done"})
+    {:noreply, socket |> assign(editing: nil, form: nil) |> load()}
+  end
+
+  def handle_event("reopen", %{"id" => id}, socket) do
+    {:ok, _} = id |> Contacts.get!() |> Contacts.update(%{status: "interested"})
+    {:noreply, socket |> put_flash(:info, "Back on the open list.") |> load()}
+  end
+
+  def handle_event("remove", %{"id" => id}, socket) do
+    contact = Contacts.get!(id)
+    {:ok, _} = Contacts.remove(contact)
+
+    {:noreply,
+     socket
+     |> put_flash(
+       :info,
+       "Took #{contact.prospect.company || Prospect.display_name(contact.prospect)} off the list."
+     )
+     |> assign(editing: nil, form: nil)
+     |> load()}
+  end
+
+  defp edit(socket, %Contact{} = contact) do
+    assign(socket, editing: contact.id, form: to_form(Contacts.change(contact)))
+  end
+
+  defp status_class("interested"), do: "badge-success"
+  defp status_class("later"), do: "badge-info"
+  defp status_class(_), do: "badge-ghost"
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <.project_tabs project={@current_project} market={@current_market} current_path={@current_path} />
+
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <p class="text-sm text-base-content/60" id="contacts-summary">
+        {@counts.open} {if @counts.open == 1, do: "contact", else: "contacts"}
+        <span :if={@counts.due > 0} class="font-medium text-error">
+          · {@counts.due} due
+        </span>
+      </p>
+
+      <div role="tablist" class="join">
+        <button
+          id="show-open"
+          phx-click="show"
+          phx-value-show="open"
+          class={["btn btn-sm join-item", @show == :open && "btn-active"]}
+        >
+          Open <span class="badge badge-sm">{@counts.open}</span>
+        </button>
+        <button
+          id="show-done"
+          phx-click="show"
+          phx-value-show="done"
+          class={["btn btn-sm join-item", @show == :done && "btn-active"]}
+        >
+          Done
+        </button>
+      </div>
+    </div>
+
+    <div class="card bg-base-100 shadow-sm mb-4">
+      <div class="card-body gap-2 py-4">
+        <form id="contact-search" phx-change="search" phx-submit="search">
+          <label class="input input-sm w-full max-w-md">
+            <.icon name="hero-magnifying-glass" class="size-4 opacity-50" />
+            <input
+              type="search"
+              name="query"
+              value={@query}
+              placeholder="Add someone: company, name or email"
+              phx-debounce="250"
+              autocomplete="off"
+            />
+          </label>
+        </form>
+        <p
+          :if={@query != "" and @matches == [] and String.length(String.trim(@query)) >= 2}
+          class="text-xs opacity-60"
+        >
+          Nobody in this project matches.
+        </p>
+        <ul :if={@matches != []} id="contact-matches" class="text-sm divide-y divide-base-200">
+          <li :for={p <- @matches} class="flex items-center justify-between gap-3 py-1.5">
+            <span class="min-w-0 truncate">
+              <span class="font-medium">{p.company || Prospect.display_name(p)}</span>
+              <span class="text-xs opacity-50 ml-1">{Prospect.contact_name(p)} {p.email}</span>
+            </span>
+            <button
+              id={"add-#{p.id}"}
+              phx-click="add"
+              phx-value-id={p.id}
+              class="btn btn-xs btn-primary btn-outline shrink-0"
+            >
+              <.icon name="hero-plus" class="size-3.5" /> Add
+            </button>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <div :if={@contacts == []} class="card bg-base-100 shadow-sm">
+      <div class="card-body items-center text-center py-16">
+        <.icon name="hero-star" class="size-10 text-base-content/30" />
+        <h2 class="card-title mt-2">
+          {if @show == :done, do: "Nothing marked done", else: "No contacts yet"}
+        </h2>
+        <p :if={@show == :open} class="text-base-content/60 max-w-md">
+          People who are interested, or asked to hear back later. Save one from a
+          reply with "Save as contact", or add someone above. Contacts are taken
+          out of cold email while they're here.
+        </p>
+      </div>
+    </div>
+
+    <div :if={@contacts != []} class="space-y-3" id="contacts">
+      <div
+        :for={c <- @contacts}
+        id={"contact-#{c.id}"}
+        class={["card bg-base-100 shadow-sm", Contacts.due?(c) && "border-l-4 border-error"]}
+      >
+        <div class="card-body py-4">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <.link
+                navigate={@base <> "/prospects/#{c.prospect_id}/edit"}
+                class="font-medium hover:text-primary"
+              >
+                {c.prospect.company || Prospect.display_name(c.prospect)}
+              </.link>
+              <div class="text-xs text-base-content/60">
+                {[Prospect.contact_name(c.prospect), c.prospect.email, c.prospect.phone]
+                |> Enum.reject(&(&1 in [nil, ""]))
+                |> Enum.join(" · ")}
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-end gap-2 shrink-0">
+              <span class={["badge badge-sm", status_class(c.status)]}>{Contact.label(c.status)}</span>
+              <span
+                :if={c.follow_up_on}
+                class={[
+                  "text-xs",
+                  if(Contacts.due?(c), do: "text-error font-medium", else: "opacity-60")
+                ]}
+              >
+                {if Contacts.due?(c), do: "Due", else: "Follow up"} {Calendar.strftime(
+                  c.follow_up_on,
+                  "%b %-d, %Y"
+                )}
+              </span>
+            </div>
+          </div>
+
+          <p
+            :if={c.notes not in [nil, ""] and @editing != c.id}
+            class="text-sm whitespace-pre-line mt-1"
+          >
+            {c.notes}
+          </p>
+
+          <details :if={c.reply && @editing != c.id} class="text-xs mt-1">
+            <summary class="cursor-pointer opacity-60">
+              Their reply, {Calendar.strftime(c.reply.received_at, "%b %-d")}
+            </summary>
+            <p class="whitespace-pre-line mt-1 opacity-80">{c.reply.body}</p>
+          </details>
+
+          <.form
+            :if={@editing == c.id}
+            for={@form}
+            id="contact-form"
+            phx-change="validate"
+            phx-submit="save"
+            class="grid gap-2 sm:grid-cols-[1fr_1fr] mt-2"
+          >
+            <.input
+              field={@form[:status]}
+              type="select"
+              label="Status"
+              options={Enum.map(Contact.statuses(), &{Contact.label(&1), &1})}
+            />
+            <.input field={@form[:follow_up_on]} type="date" label="Follow up on" />
+            <div class="sm:col-span-2">
+              <.input
+                field={@form[:notes]}
+                type="textarea"
+                rows="3"
+                label="Note"
+                placeholder="What they said, what to send them, when to call"
+              />
+            </div>
+            <div class="sm:col-span-2 flex gap-2">
+              <button type="submit" class="btn btn-sm btn-primary" phx-disable-with="Saving…">
+                Save
+              </button>
+              <button type="button" phx-click="cancel" class="btn btn-sm btn-ghost">Cancel</button>
+              <button
+                type="button"
+                phx-click="remove"
+                phx-value-id={c.id}
+                class="btn btn-sm btn-ghost text-error ml-auto"
+                data-confirm="Take them off the contact list? Drips that were stopped stay stopped."
+              >
+                Remove
+              </button>
+            </div>
+          </.form>
+
+          <div :if={@editing != c.id} class="flex flex-wrap gap-2 mt-2">
+            <button
+              id={"edit-#{c.id}"}
+              phx-click="edit"
+              phx-value-id={c.id}
+              class="btn btn-xs btn-ghost"
+            >
+              <.icon name="hero-pencil-square" class="size-3.5" /> Edit
+            </button>
+            <button
+              :if={c.status != "done"}
+              id={"done-#{c.id}"}
+              phx-click="done"
+              phx-value-id={c.id}
+              class="btn btn-xs btn-ghost"
+            >
+              <.icon name="hero-check" class="size-3.5" /> Done
+            </button>
+            <button
+              :if={c.status == "done"}
+              id={"reopen-#{c.id}"}
+              phx-click="reopen"
+              phx-value-id={c.id}
+              class="btn btn-xs btn-ghost"
+            >
+              Reopen
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    """
+  end
+end
