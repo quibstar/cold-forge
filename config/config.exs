@@ -88,6 +88,8 @@ config :cold_forge, Oban,
        {"*/30 * * * *", ColdForge.Workers.QueueOpeners},
        # Owner names for anyone newly added to a drip with them turned on.
        {"15,45 * * * *", ColdForge.Workers.QueueOwners},
+       # Emails to contacts written ahead, on their day (9am project time).
+       {"*/15 * * * *", ColdForge.Workers.SendContactEmails},
        # Permit sources: found Monday 6am Central, digest Tuesday 7am Central
        # once the website lookups and crawls are done.
        {"0 11 * * 1", ColdForge.Workers.RunPermitSources},

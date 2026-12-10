@@ -38,7 +38,7 @@ defmodule ColdForge.Contacts do
     |> where([c], c.project_id == ^project_id and c.status in ^statuses)
     |> ColdForge.Markets.within(opts[:market_id], :prospect_id)
     |> order_by([c], asc_nulls_last: c.follow_up_on, desc: c.inserted_at)
-    |> preload([:prospect, :reply])
+    |> preload([:prospect, :reply, :emails])
     |> Repo.all()
   end
 
@@ -80,7 +80,7 @@ defmodule ColdForge.Contacts do
     |> Repo.all()
   end
 
-  def get!(id), do: Contact |> Repo.get!(id) |> Repo.preload([:prospect, :reply])
+  def get!(id), do: Contact |> Repo.get!(id) |> Repo.preload([:prospect, :reply, :emails])
 
   @doc "The prospect's contact, or nil."
   def for_prospect(prospect_id), do: Repo.get_by(Contact, prospect_id: prospect_id)
