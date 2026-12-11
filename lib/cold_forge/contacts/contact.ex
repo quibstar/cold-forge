@@ -16,6 +16,7 @@ defmodule ColdForge.Contacts.Contact do
     belongs_to :project, ColdForge.Outreach.Project
     belongs_to :prospect, ColdForge.Outreach.Prospect
     belongs_to :reply, ColdForge.Inbox.Reply
+    has_many :emails, ColdForge.Contacts.Email, preload_order: [asc: :send_at]
 
     timestamps(type: :utc_datetime)
   end

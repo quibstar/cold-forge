@@ -75,4 +75,43 @@ defmodule ColdForgeWeb.ContactsLiveTest do
     assert has_element?(page, "#prospect-contact", "Interested")
     assert Contacts.for_prospect(prospect.id)
   end
+
+  test "an email is written now, scheduled for later, and can be canceled", %{
+    conn: conn,
+    project: p
+  } do
+    prospect =
+      prospect_fixture(p, %{company: "Homeward Bound", email: "tam@hb.test", first_name: "Tamara"})
+
+    {:ok, contact} = Contacts.save(prospect)
+
+    {:ok, page, _} = live(conn, ~p"/admin/p/#{p.id}/contacts")
+    html = page |> element("#write-#{contact.id}") |> render_click()
+    # A greeting is filled in; they never wrote, so it's a new email.
+    assert html =~ "Hi Tamara,"
+    assert html =~ "new email to tam@hb.test"
+
+    send_on = Date.add(Date.utc_today(), 30)
+
+    page
+    |> form("#email-form",
+      email: %{
+        subject: "Checking back in",
+        body: "Hi Tamara,\n\nHow's the spreadsheet going?",
+        send_on: send_on
+      }
+    )
+    |> render_submit()
+
+    html = render(page)
+    assert html =~ "Scheduled for #{Calendar.strftime(send_on, "%b %-d, %Y")}"
+    assert html =~ "Checking back in"
+
+    [email] = Repo.all(ColdForge.Contacts.Email)
+    assert email.status == "scheduled"
+
+    page |> element("#cancel-email-#{email.id}") |> render_click()
+    assert Repo.reload!(email).status == "canceled"
+    refute has_element?(page, "#email-#{email.id}")
+  end
 end

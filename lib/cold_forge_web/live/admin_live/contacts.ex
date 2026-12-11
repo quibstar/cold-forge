@@ -6,13 +6,16 @@ defmodule ColdForgeWeb.AdminLive.Contacts do
   Due ones (their follow-up date has come) come first. Each row edits in
   place: status, follow-up date and a note. People are added from a reply
   ("Save as contact"), from their own page, or by name here.
+
+  "Schedule email" writes an email now to go out on a day you pick
+  (`ColdForge.Contacts.FollowUps`): in their thread if they wrote to us.
   """
   use ColdForgeWeb, :live_view
 
   import ColdForgeWeb.ProjectTabs
 
   alias ColdForge.Contacts
-  alias ColdForge.Contacts.Contact
+  alias ColdForge.Contacts.{Contact, FollowUps}
   alias ColdForge.Outreach
   alias ColdForge.Outreach.Prospect
 
@@ -26,6 +29,9 @@ defmodule ColdForgeWeb.AdminLive.Contacts do
      |> assign(:show, :open)
      |> assign(:editing, nil)
      |> assign(:form, nil)
+     |> assign(:writing, nil)
+     |> assign(:email_form, nil)
+     |> assign(:email_thread, nil)
      |> assign(:query, "")
      |> assign(:matches, [])
      |> load()}
@@ -131,8 +137,92 @@ defmodule ColdForgeWeb.AdminLive.Contacts do
      |> load()}
   end
 
+  def handle_event("write", %{"id" => id}, socket) do
+    contact = Contacts.get!(id)
+    email = FollowUps.new(contact)
+
+    {:noreply,
+     assign(socket,
+       writing: contact.id,
+       editing: nil,
+       form: nil,
+       email_thread: FollowUps.thread_reply(contact),
+       email_form: to_form(FollowUps.change(contact, email), as: :email)
+     )}
+  end
+
+  def handle_event("cancel_email", _params, socket) do
+    {:noreply, assign(socket, writing: nil, email_form: nil, email_thread: nil)}
+  end
+
+  def handle_event("validate_email", %{"email" => params}, socket) do
+    contact = Contacts.get!(socket.assigns.writing)
+
+    form =
+      contact
+      |> FollowUps.change(%ColdForge.Contacts.Email{contact_id: contact.id}, params)
+      |> Map.put(:action, :validate)
+      |> to_form(as: :email)
+
+    {:noreply, assign(socket, :email_form, form)}
+  end
+
+  def handle_event("schedule_email", %{"email" => params}, socket) do
+    contact = Contacts.get!(socket.assigns.writing)
+
+    case FollowUps.schedule(contact, params) do
+      {:ok, email} ->
+        {:noreply,
+         socket
+         |> put_flash(
+           :info,
+           "Scheduled for #{Calendar.strftime(email.send_on, "%b %-d, %Y")}, 9am."
+         )
+         |> assign(writing: nil, email_form: nil, email_thread: nil)
+         |> load()}
+
+      {:error, changeset} ->
+        {:noreply, assign(socket, :email_form, to_form(changeset, as: :email))}
+    end
+  end
+
+  def handle_event("cancel_scheduled", %{"id" => id}, socket) do
+    email = FollowUps.get!(id)
+    contact = Contacts.get!(email.contact_id)
+
+    if contact.prospect.project_id != socket.assigns.project_id, do: raise(Ecto.NoResultsError)
+
+    {:ok, _} = FollowUps.cancel(email)
+    {:noreply, socket |> put_flash(:info, "Canceled. It won't be sent.") |> load()}
+  end
+
   defp edit(socket, %Contact{} = contact) do
-    assign(socket, editing: contact.id, form: to_form(Contacts.change(contact)))
+    assign(socket,
+      editing: contact.id,
+      form: to_form(Contacts.change(contact)),
+      writing: nil,
+      email_form: nil
+    )
+  end
+
+  defp email_class("scheduled"), do: "badge-info"
+  defp email_class("sent"), do: "badge-success"
+  defp email_class("held"), do: "badge-warning"
+  defp email_class("failed"), do: "badge-error"
+  defp email_class(_), do: "badge-ghost"
+
+  defp email_label("scheduled"), do: "Scheduled"
+  defp email_label("sent"), do: "Sent"
+  defp email_label("held"), do: "Held"
+  defp email_label("failed"), do: "Failed"
+  defp email_label(_), do: "Canceled"
+
+  defp first_line(body) do
+    body
+    |> String.split(~r/\r?\n/)
+    |> Enum.map(&String.trim/1)
+    |> Enum.reject(&(&1 == "" or String.match?(&1, ~r/^(hi|hello|hey)\b/i)))
+    |> List.first("")
   end
 
   defp status_class("interested"), do: "badge-success"
@@ -278,6 +368,77 @@ defmodule ColdForgeWeb.AdminLive.Contacts do
             <p class="whitespace-pre-line mt-1 opacity-80">{c.reply.body}</p>
           </details>
 
+          <ul
+            :if={Enum.any?(c.emails, &(&1.status != "canceled"))}
+            id={"emails-#{c.id}"}
+            class="text-xs mt-2 space-y-1"
+          >
+            <li
+              :for={e <- Enum.reject(c.emails, &(&1.status == "canceled"))}
+              id={"email-#{e.id}"}
+              class="flex flex-wrap items-center gap-2"
+            >
+              <.icon name="hero-envelope" class="size-3.5 opacity-50" />
+              <span class={["badge badge-xs", email_class(e.status)]}>{email_label(e.status)}</span>
+              <span class="opacity-70">
+                {if e.status == "sent",
+                  do: Calendar.strftime(e.sent_at, "%b %-d, %Y"),
+                  else: Calendar.strftime(e.send_on, "%b %-d, %Y")}
+              </span>
+              <span class="truncate max-w-md opacity-80">{e.subject || first_line(e.body)}</span>
+              <span :if={e.note} class="text-warning">{e.note}</span>
+              <button
+                :if={e.status in ["scheduled", "held"]}
+                id={"cancel-email-#{e.id}"}
+                phx-click="cancel_scheduled"
+                phx-value-id={e.id}
+                class="btn btn-ghost btn-xs text-error"
+                data-confirm="Cancel this email? It won't be sent."
+              >
+                Cancel
+              </button>
+            </li>
+          </ul>
+
+          <.form
+            :if={@writing == c.id}
+            for={@email_form}
+            id="email-form"
+            phx-change="validate_email"
+            phx-submit="schedule_email"
+            class="grid gap-2 sm:grid-cols-[1fr_12rem] mt-2"
+          >
+            <p class="sm:col-span-2 text-xs opacity-70">
+              <%= if @email_thread do %>
+                Goes as an answer to their email of {Calendar.strftime(
+                  @email_thread.received_at,
+                  "%b %-d"
+                )}, in the same thread, from the address they wrote to.
+              <% else %>
+                Goes as a new email to {c.prospect.email}, with the unsubscribe line.
+              <% end %>
+              It's held, not sent, if they write back before then or unsubscribe.
+            </p>
+            <div :if={is_nil(@email_thread)}>
+              <.input field={@email_form[:subject]} label="Subject" />
+            </div>
+            <div :if={@email_thread} class="text-sm self-end pb-2 opacity-70">
+              Re: {@email_thread.subject}
+            </div>
+            <.input field={@email_form[:send_on]} type="date" label="Send on (9am)" />
+            <div class="sm:col-span-2">
+              <.input field={@email_form[:body]} type="textarea" rows="8" label="Email" />
+            </div>
+            <div class="sm:col-span-2 flex gap-2">
+              <button type="submit" class="btn btn-sm btn-primary" phx-disable-with="Scheduling…">
+                Schedule
+              </button>
+              <button type="button" phx-click="cancel_email" class="btn btn-sm btn-ghost">
+                Cancel
+              </button>
+            </div>
+          </.form>
+
           <.form
             :if={@editing == c.id}
             for={@form}
@@ -319,7 +480,7 @@ defmodule ColdForgeWeb.AdminLive.Contacts do
             </div>
           </.form>
 
-          <div :if={@editing != c.id} class="flex flex-wrap gap-2 mt-2">
+          <div :if={@editing != c.id and @writing != c.id} class="flex flex-wrap gap-2 mt-2">
             <button
               id={"edit-#{c.id}"}
               phx-click="edit"
@@ -327,6 +488,15 @@ defmodule ColdForgeWeb.AdminLive.Contacts do
               class="btn btn-xs btn-ghost"
             >
               <.icon name="hero-pencil-square" class="size-3.5" /> Edit
+            </button>
+            <button
+              :if={c.status != "done" and @writing != c.id}
+              id={"write-#{c.id}"}
+              phx-click="write"
+              phx-value-id={c.id}
+              class="btn btn-xs btn-ghost"
+            >
+              <.icon name="hero-clock" class="size-3.5" /> Schedule email
             </button>
             <button
               :if={c.status != "done"}
