@@ -31,6 +31,9 @@ defmodule ColdForge.Calling do
   # nuisance.
   @cadence [2, 3, 3, 5]
 
+  # Outcomes where somebody was actually spoken to.
+  @conversations ~w(connected interested demo_sent)
+
   # `Outreach.Prospect.fit_rank/1` in SQL. It has to be SQL and not Elixir: the
   # queue is limited, and a ranking applied to the rows that came back would be
   # ranking the wrong fifty. Kept beside that function deliberately — if the
@@ -63,7 +66,8 @@ defmodule ColdForge.Calling do
   you have never rung are most worth ringing. Anyone who asked not to be
   called, replied, unsubscribed or bounced is excluded — the queue is the only
   place that decides who gets dialled, so the filtering belongs here rather
-  than in the caller's head.
+  than in the caller's head. The exception is someone who gave a date to be
+  called back on: they are due that day.
   """
   def queue(project_id, opts \\ []) do
     per_page = opts[:limit] || @per_page
@@ -110,12 +114,27 @@ defmodule ColdForge.Calling do
     |> where([p], not p.do_not_call)
     # `completed` means an email sequence ran out without an answer — exactly
     # who a call is for, not someone to leave alone.
-    |> where([p], p.status in ["new", "active", "completed"])
+    |> where(
+      [p],
+      p.status in ["new", "active", "completed"] or
+        (p.status == "replied" and not is_nil(p.next_call_at) and p.id in subquery(asked_back()))
+    )
     |> where([p], not is_nil(p.phone) and p.phone != "")
     |> where([p], is_nil(p.next_call_at) or p.next_call_at <= ^now)
     |> reject_finished()
     |> Outreach.filter_by_trade(project_id, opts[:trade])
     |> ColdForge.Markets.within(opts[:market_id])
+  end
+
+  # Everyone who gave a date to be called back on. Talking to somebody marks them
+  # `replied`, which stops their emails, but it must not also lose the call they
+  # asked for. A conversation only carries a next date when one was given, so
+  # this leaves out people who replied by email while a retry the cadence had
+  # guessed at was still pending.
+  defp asked_back do
+    from c in Call,
+      where: c.outcome in ^@conversations and not is_nil(c.next_call_at),
+      select: c.prospect_id
   end
 
   # No next date means two opposite things: never called, so call now, or
@@ -234,7 +253,7 @@ defmodule ColdForge.Calling do
   # A conversation is engagement, so the cold sequence stops — the same rule a
   # reply or a survey answer follows.
   defp apply_side_effects(outcome, prospect)
-       when outcome in ["connected", "interested", "demo_sent"] do
+       when outcome in @conversations do
     Outreach.mark_replied(prospect)
   end
 
@@ -261,7 +280,7 @@ defmodule ColdForge.Calling do
       Call.closing?(outcome) ->
         nil
 
-      outcome in ["connected", "interested", "demo_sent"] ->
+      outcome in @conversations ->
         # A conversation sets its own next step; the queue should not guess one.
         nil
 
