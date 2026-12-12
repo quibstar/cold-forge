@@ -41,6 +41,13 @@ defmodule ColdForge.Workers.SendMessage do
         {:ok, _} = Sending.advance_enrollment(enrollment)
         :ok
 
+      # Someone who can't be mailed is settled by deliver_step, without asking.
+      Sending.check_sendable(prospect, project) == :ok and
+          ColdForge.Furizzma.before_send(enrollment) != :send ->
+        # Moved to the campaign for rescues already there, or held until
+        # Furizzma answers.
+        :ok
+
       true ->
         case Sending.deliver_step(prospect, step, project,
                enrollment_id: enrollment.id,

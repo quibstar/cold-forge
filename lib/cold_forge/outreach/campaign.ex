@@ -48,6 +48,9 @@ defmodule ColdForge.Outreach.Campaign do
     # The campaign (in the screens' sense) this sequence belongs to. Optional:
     # a sequence outside every campaign still sends.
     belongs_to :market, ColdForge.Markets.Market
+    # Asks Furizzma before each email whether the rescue is there already, and
+    # moves it to this campaign if so. Nil doesn't ask. See `ColdForge.Furizzma`.
+    belongs_to :already_listed_campaign, __MODULE__
     has_many :steps, ColdForge.Outreach.CampaignStep, preload_order: [asc: :position]
     has_many :enrollments, ColdForge.Outreach.Enrollment
 
@@ -85,7 +88,8 @@ defmodule ColdForge.Outreach.Campaign do
       :max_daily_cap,
       :from_email,
       :personal_openers,
-      :find_owners
+      :find_owners,
+      :already_listed_campaign_id
     ])
     |> trim_change(:from_email)
     |> validate_required([:project_id, :name])
@@ -102,6 +106,7 @@ defmodule ColdForge.Outreach.Campaign do
     )
     |> foreign_key_constraint(:project_id)
     |> foreign_key_constraint(:market_id)
+    |> foreign_key_constraint(:already_listed_campaign_id)
   end
 
   # `cast` already turns a blank field into nil, which clears the override;

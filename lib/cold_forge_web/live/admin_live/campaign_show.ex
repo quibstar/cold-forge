@@ -30,12 +30,20 @@ defmodule ColdForgeWeb.AdminLive.CampaignShow do
     socket
     |> assign(:campaign, campaign)
     |> assign(:from_form, to_form(Outreach.change_campaign(campaign)))
+    |> assign(:other_campaigns, other_campaigns(campaign))
     |> assign(:from_address, Campaign.sending_address(campaign, socket.assigns.current_project))
     |> assign(:enrollments, Outreach.list_enrollments(campaign.id))
     |> assign(:people, Outreach.count_enrollments_by_status(campaign.id))
     |> assign(:stats, Outreach.campaign_stats(campaign.id))
     |> assign(:owners, ColdForge.Owners.counts(campaign.id))
   end
+
+  # Only Furizzma has rescues that may be listed already (ColdForge.Furizzma).
+  defp other_campaigns(%Campaign{project: %{slug: "furizzma"}} = campaign) do
+    for c <- Outreach.list_campaigns(campaign.project_id), c.id != campaign.id, do: {c.name, c.id}
+  end
+
+  defp other_campaigns(_campaign), do: []
 
   @impl true
   def handle_params(params, _uri, socket) do
@@ -264,6 +272,23 @@ defmodule ColdForgeWeb.AdminLive.CampaignShow do
       {:error, changeset} ->
         {:noreply, assign(socket, :from_form, to_form(changeset))}
     end
+  end
+
+  def handle_event("save_already_listed", %{"campaign" => params}, socket) do
+    id = params["already_listed_campaign_id"]
+
+    if id != "" and id not in Enum.map(socket.assigns.other_campaigns, &elem(&1, 1)),
+      do: raise(Ecto.NoResultsError)
+
+    {:ok, campaign} =
+      Outreach.update_campaign(socket.assigns.campaign, %{already_listed_campaign_id: id})
+
+    message =
+      if campaign.already_listed_campaign_id,
+        do: "Each rescue is checked on Furizzma before its next email.",
+        else: "Rescues are no longer checked on Furizzma."
+
+    {:noreply, socket |> put_flash(:info, message) |> load()}
   end
 
   # Owner names: read each business's site for the owner's name before their
@@ -517,6 +542,27 @@ defmodule ColdForgeWeb.AdminLive.CampaignShow do
               <p class="text-xs text-base-content/50 mt-1">
                 Leave blank to use the project's address ({@current_project.from_email}).
                 Any other address must be verified in SES first.
+              </p>
+            </.form>
+
+            <.form
+              :if={@other_campaigns != []}
+              for={@from_form}
+              id="already-listed-form"
+              phx-change="save_already_listed"
+              phx-submit="save_already_listed"
+              class="mt-1"
+            >
+              <.input
+                field={@from_form[:already_listed_campaign_id]}
+                type="select"
+                label="If a rescue is already on Furizzma"
+                prompt="Don't check"
+                options={@other_campaigns}
+              />
+              <p class="text-xs text-base-content/50 mt-1">
+                Checked right before each email. A rescue that's there leaves this
+                campaign and joins the one you pick.
               </p>
             </.form>
 
