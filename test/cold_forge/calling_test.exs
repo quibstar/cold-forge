@@ -195,6 +195,76 @@ defmodule ColdForge.CallingTest do
     end
   end
 
+  describe "a callback somebody asked for" do
+    # Puts the prospect's next call in the past, as if the days had gone by.
+    defp come_due(prospect) do
+      past = DateTime.utc_now() |> DateTime.add(-1, :hour) |> DateTime.truncate(:second)
+
+      prospect
+      |> Repo.reload()
+      |> Ecto.Changeset.change(next_call_at: past)
+      |> Repo.update!()
+    end
+
+    defp book(prospect, outcome) do
+      on = Date.utc_today() |> Date.add(3) |> Date.to_iso8601()
+      {:ok, _} = Calling.log_call(prospect, %{"outcome" => outcome, "next_call_on" => on})
+      prospect
+    end
+
+    test "is back on the list the day it's due, whichever way the talk went", ctx do
+      for outcome <- ~w(connected interested demo_sent) do
+        prospect = ctx.project |> callable() |> book(outcome)
+
+        # Held until then, and still off the email side.
+        refute prospect.id in Enum.map(Calling.queue(ctx.project.id), & &1.id)
+        assert prospect.id in Enum.map(Calling.scheduled(ctx.project.id), & &1.id)
+        assert Repo.reload(prospect).status == "replied"
+
+        come_due(prospect)
+        assert prospect.id in Enum.map(Calling.queue(ctx.project.id), & &1.id)
+      end
+
+      assert Calling.queue_size(ctx.project.id) == 3
+    end
+
+    test "keeps coming round when they don't pick up", ctx do
+      prospect = ctx.project |> callable() |> book("connected") |> come_due()
+      {:ok, _} = Calling.log_call(prospect, %{"outcome" => "no_answer"})
+      assert Calling.queue(ctx.project.id) == []
+
+      come_due(prospect)
+      assert [%{id: id}] = Calling.queue(ctx.project.id)
+      assert id == prospect.id
+    end
+
+    test "is finished with once they're reached and no new date is set", ctx do
+      prospect = ctx.project |> callable() |> book("connected") |> come_due()
+      {:ok, _} = Calling.log_call(prospect, %{"outcome" => "connected"})
+
+      assert Calling.queue(ctx.project.id) == []
+    end
+
+    test "doesn't outlive being told no", ctx do
+      for outcome <- ~w(not_interested do_not_call wrong_number) do
+        prospect = ctx.project |> callable() |> book("interested") |> come_due()
+        {:ok, _} = Calling.log_call(prospect, %{"outcome" => outcome})
+      end
+
+      assert Calling.queue(ctx.project.id) == []
+    end
+
+    test "isn't invented for someone who answered by email", ctx do
+      # The retry after a no-answer was the cadence's guess, not their request.
+      prospect = callable(ctx.project)
+      {:ok, _} = Calling.log_call(prospect, %{"outcome" => "no_answer"})
+      {:ok, _} = prospect |> Repo.reload() |> Outreach.mark_replied()
+      come_due(prospect)
+
+      assert Calling.queue(ctx.project.id) == []
+    end
+  end
+
   describe "the cadence" do
     test "gaps widen with each attempt, then stop", ctx do
       prospect = callable(ctx.project)
