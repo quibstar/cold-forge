@@ -23,13 +23,17 @@ defmodule ColdForge.Workers.ForwardReply do
         :ok
 
       to ->
+        sender = present(args["from"])
+
         email =
           Swoosh.Email.new()
           |> Swoosh.Email.to(to)
-          |> Swoosh.Email.from({"#{args["from"]} via Cold Forge", project.from_email})
-          |> Swoosh.Email.reply_to(args["from"])
+          |> Swoosh.Email.from(
+            {"#{sender || "Unknown sender"} via Cold Forge", project.from_email}
+          )
+          |> reply_to(sender)
           |> Swoosh.Email.subject(subject(args["subject"]))
-          |> Swoosh.Email.text_body(body(args, project))
+          |> Swoosh.Email.text_body(body(args, project, sender))
 
         case Mailer.deliver(email) do
           {:ok, _} -> :ok
@@ -38,10 +42,15 @@ defmodule ColdForge.Workers.ForwardReply do
     end
   end
 
+  # Mail with no address to answer still deserves a copy: without Reply-To,
+  # answering the copy goes to the project's own address, which is harmless.
+  defp reply_to(email, nil), do: email
+  defp reply_to(email, sender), do: Swoosh.Email.reply_to(email, sender)
+
   defp subject(nil), do: "Reply to your outreach"
   defp subject(subject), do: "Reply: " <> String.replace_prefix(subject, "Re: ", "")
 
-  defp body(args, project) do
+  defp body(args, project, sender) do
     link =
       case args["prospect_id"] do
         nil ->
@@ -57,6 +66,9 @@ defmodule ColdForge.Workers.ForwardReply do
     # neither, so it is offered second.
     answer =
       case args["prospect_id"] do
+        nil when is_nil(sender) ->
+          "It came with no sender address, so it can't be answered from here."
+
         nil ->
           "Reply to this email to answer them directly."
 
@@ -68,7 +80,7 @@ defmodule ColdForge.Workers.ForwardReply do
       end
 
     """
-    #{args["from"]} replied:
+    #{sender || "Someone with no sender address"} replied:
 
     #{args["body"] || "(no text)"}
 

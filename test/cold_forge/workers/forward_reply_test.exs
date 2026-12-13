@@ -35,6 +35,19 @@ defmodule ColdForge.Workers.ForwardReplyTest do
     end)
   end
 
+  test "still sends a copy when the mail has no sender address" do
+    project = project_fixture(forward_replies_to: "kris@affordablestartup.com")
+
+    assert :ok = perform_job(ForwardReply, args(project, %{from: nil}))
+
+    assert_email_sent(fn email ->
+      assert email.reply_to == nil
+      assert {"Unknown sender via Cold Forge", _} = email.from
+      assert email.text_body =~ "Yes, send me the demo link."
+      assert email.text_body =~ "no sender address"
+    end)
+  end
+
   test "does nothing when the project forwards nowhere" do
     project = project_fixture()
 

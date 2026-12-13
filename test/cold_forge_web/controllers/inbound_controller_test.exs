@@ -239,6 +239,39 @@ defmodule ColdForgeWeb.InboundControllerTest do
       refute_enqueued(worker: ForwardReply)
     end
 
+    test "an empty envelope sender falls back to the From header", ctx do
+      post(ctx.conn, ~p"/inbound/#{@token}", %{
+        "mail" => %{
+          "source" => "",
+          "messageId" => "ses-null-sender",
+          "destination" => [ctx.project.from_email],
+          "commonHeaders" => %{
+            "from" => ["New Person <newperson@elsewhere.com>"],
+            "subject" => "Saw your email"
+          }
+        }
+      })
+
+      assert [job] = all_enqueued(worker: ForwardReply)
+      assert job.args["from"] == "New Person <newperson@elsewhere.com>"
+    end
+
+    test "an autoresponse is not forwarded", ctx do
+      post(ctx.conn, ~p"/inbound/#{@token}", %{
+        "mail" => %{
+          "source" => "",
+          "messageId" => "ses-autoresponse",
+          "destination" => [ctx.project.from_email],
+          "commonHeaders" => %{
+            "from" => ["sam@riveraroofing.com"],
+            "subject" => "(autoresponse) Quick question"
+          }
+        }
+      })
+
+      refute_enqueued(worker: ForwardReply)
+    end
+
     test "an out-of-office is not forwarded", ctx do
       post(ctx.conn, ~p"/inbound/#{@token}", %{
         "from" => "sam@riveraroofing.com",
