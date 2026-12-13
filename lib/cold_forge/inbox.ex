@@ -325,7 +325,7 @@ defmodule ColdForge.Inbox do
   # Header-based first, because RFC 3834's `Auto-Submitted` and the de-facto
   # `X-Autoreply` are what well-behaved autoresponders set. The subject match is
   # a fallback for the ones that don't.
-  @auto_subject ~r/\b(out of (the )?office|automatic reply|auto[- ]?reply|on (annual )?leave|vacation|undeliverable|delivery status notification|mail delivery failed)\b/i
+  @auto_subject ~r/\b(out of (the )?office|automatic reply|auto[- ]?reply|auto[- ]?response|on (annual )?leave|vacation|undeliverable|delivery status notification|mail delivery failed)\b/i
 
   @doc """
   Whether an inbound message looks like a machine rather than a person.

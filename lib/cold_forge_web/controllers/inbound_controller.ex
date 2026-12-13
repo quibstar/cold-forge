@@ -94,7 +94,16 @@ defmodule ColdForgeWeb.InboundController do
     mail = params["mail"] || params
 
     %{
-      from: first_present([params["from"], params["sender"], params["From"], mail["source"]]),
+      # SES's `source` is the envelope sender, which auto-responders leave empty
+      # on purpose (`<>`), so the From header stands in for it.
+      from:
+        first_present([
+          params["from"],
+          params["sender"],
+          params["From"],
+          envelope_sender(mail["source"]),
+          List.first(List.wrap(get_in(mail, ["commonHeaders", "from"])))
+        ]),
       subject:
         first_present([
           params["subject"],
@@ -166,6 +175,12 @@ defmodule ColdForgeWeb.InboundController do
       do: ColdForge.Inbox.Mime.text_body(content),
       else: content
   end
+
+  defp envelope_sender(source) when is_binary(source) do
+    if String.trim(source) in ["", "<>"], do: nil, else: source
+  end
+
+  defp envelope_sender(_), do: nil
 
   defp first_present(values) do
     Enum.find(values, fn v -> is_binary(v) and String.trim(v) != "" end)
