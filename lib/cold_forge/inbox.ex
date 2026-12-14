@@ -115,7 +115,7 @@ defmodule ColdForge.Inbox do
           subject: params[:subject],
           body: params[:body],
           matched_by: matched_by,
-          automated: automated?(params),
+          automated: automated?(params) or bounce_notice?(params),
           received_at: DateTime.truncate(received_at, :second),
           external_id: params[:external_id],
           rfc_message_id: params[:rfc_message_id]
@@ -144,8 +144,14 @@ defmodule ColdForge.Inbox do
       # check above rolls back only this insert, leaving the transaction usable.
       case %Reply{} |> Reply.changeset(attrs) |> Repo.insert(mode: :savepoint) do
         {:ok, reply} ->
-          # An out-of-office says the person is away, not that they answered.
-          unless reply.automated, do: Outreach.mark_replied(prospect)
+          cond do
+            # The address can't take mail, so nothing more should go to it.
+            bounce_notice?(attrs) -> Outreach.mark_bounced(prospect, attrs.subject)
+            # An out-of-office says the person is away, not that they answered.
+            reply.automated -> :ok
+            true -> Outreach.mark_replied(prospect)
+          end
+
           reply
 
         {:error, changeset} ->
@@ -348,6 +354,27 @@ defmodule ColdForge.Inbox do
       end)
 
     auto_submitted or Regex.match?(@auto_subject, params[:subject] || "")
+  end
+
+  # SES only reports a bounce when the receiving server refuses outright. Many
+  # accept the mail and send a failure notice back later — a Google Group that
+  # won't take outside mail, a mailbox whose forwarding is blocked — and those
+  # arrive here as ordinary mail.
+  @bounce_sender ~r/^(mailer-daemon|postmaster)@/i
+  @bounce_subject ~r/\b(undeliverable|undelivered mail|delivery status notification \(failure\)|(mail )?delivery (has )?failed|delivery failure|returned mail|failure notice)\b/i
+  # "Will keep trying" is not a failure.
+  @delay_subject ~r/\b(delay(ed)?|warning)\b/i
+
+  @doc """
+  Whether an inbound message is a notice that our email couldn't be delivered.
+  A delay notice doesn't count: the server is still trying.
+  """
+  def bounce_notice?(params) do
+    subject = params[:subject] || ""
+    from = normalize(params[:from_email] || params[:from]) || ""
+
+    not Regex.match?(@delay_subject, subject) and
+      (Regex.match?(@bounce_subject, subject) or Regex.match?(@bounce_sender, from))
   end
 
   ## Reading them
