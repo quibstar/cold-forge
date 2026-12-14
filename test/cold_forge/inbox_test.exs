@@ -274,6 +274,49 @@ defmodule ColdForge.InboxTest do
       _ = ctx
     end
 
+    test "a bounce notice stops the drip and blocks the address", ctx do
+      {:ok, reply} =
+        Inbox.receive_email(%{
+          from: "mailer-daemon@amazonses.com",
+          subject: "Delivery Status Notification (Failure)",
+          in_reply_to: "<#{ctx.message.rfc_message_id}>"
+        })
+
+      assert reply.automated
+      assert Repo.reload(ctx.prospect).status == "bounced"
+      assert Outreach.suppressed?(ctx.prospect.email)
+
+      enrollment = Repo.reload(ctx.enrollment)
+      assert enrollment.status == "stopped"
+      assert enrollment.stopped_reason == "bounced"
+    end
+
+    test "a notice from the mail daemon counts whatever its subject", ctx do
+      {:ok, reply} =
+        Inbox.receive_email(%{
+          from: "MAILER-DAEMON@mx.riveraroofing.com",
+          subject: "Message not sent",
+          in_reply_to: "<#{ctx.message.rfc_message_id}>"
+        })
+
+      assert reply.automated
+      assert Repo.reload(ctx.prospect).status == "bounced"
+    end
+
+    test "a delay notice stops nothing", ctx do
+      {:ok, reply} =
+        Inbox.receive_email(%{
+          from: "mailer-daemon@googlemail.com",
+          subject: "Delivery Status Notification (Delay)",
+          in_reply_to: "<#{ctx.message.rfc_message_id}>"
+        })
+
+      assert reply.automated
+      assert Repo.reload(ctx.prospect).status == "active"
+      assert Repo.reload(ctx.enrollment).status == "active"
+      refute Outreach.suppressed?(ctx.prospect.email)
+    end
+
     test "a real reply that merely mentions being away is not automated", ctx do
       {:ok, reply} =
         Inbox.receive_email(%{
