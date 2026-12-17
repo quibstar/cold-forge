@@ -26,7 +26,15 @@ defmodule ColdForgeWeb.AdminLive.Replies do
      |> assign(:project_id, project_id)
      |> assign(:page_title, "Replies")
      |> assign(:breadcrumbs, [{"Projects", ~p"/admin/projects"}])
-     |> assign(:show, :waiting)
+     # Waiting when someone is owed an answer; otherwise everything, so the
+     # page opens on conversations rather than an empty list.
+     |> assign(
+       :show,
+       if(Inbox.waiting_count(project_id, market_id: socket.assigns.market_id) > 0,
+         do: :waiting,
+         else: :all
+       )
+     )
      |> assign(:selected, nil)
      |> assign(:picked, false)
      |> assign(:answering, nil)
@@ -297,7 +305,7 @@ defmodule ColdForgeWeb.AdminLive.Replies do
       </div>
     </div>
 
-    <div :if={@conversations == [] and @thread == []} class="card bg-base-100 shadow-sm">
+    <div :if={@show == :all and @conversations == []} class="card bg-base-100 shadow-sm">
       <div class="card-body items-center text-center py-16">
         <%= if @show == :waiting and @people > 0 do %>
           <.icon name="hero-check-circle" class="size-10 text-success/60" />
@@ -318,7 +326,7 @@ defmodule ColdForgeWeb.AdminLive.Replies do
     </div>
 
     <div
-      :if={@conversations != [] or @thread != []}
+      :if={@show == :waiting or @conversations != []}
       id="mailbox"
       class="grid gap-4 sm:grid-cols-[14rem_1fr] lg:grid-cols-[18rem_1fr] sm:h-[calc(100vh-13rem)] sm:min-h-[28rem]"
     >
@@ -381,6 +389,18 @@ defmodule ColdForgeWeb.AdminLive.Replies do
           </li>
         </ul>
       </nav>
+
+      <section
+        :if={is_nil(@person)}
+        id="no-thread"
+        class="card bg-base-100 shadow-sm hidden sm:flex items-center justify-center text-center p-10 text-sm text-base-content/50"
+      >
+        <.icon name="hero-envelope-open" class="size-8 mb-2" />
+        <p :if={@conversations == []}>
+          Nothing waiting. Click <span class="font-medium">All</span> to read past conversations.
+        </p>
+        <p :if={@conversations != []}>Pick a conversation on the left.</p>
+      </section>
 
       <%!-- The open conversation. --%>
       <section

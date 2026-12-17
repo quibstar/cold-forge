@@ -111,6 +111,17 @@ defmodule ColdForgeWeb.RepliesLiveTest do
     assert has_element?(view, "#reply-#{ctx.reply.id}", "Waiting")
   end
 
+  test "with nobody waiting, it opens on All with the list and the conversation side by side",
+       ctx do
+    {:ok, _} = ColdForge.Inbox.Answering.dismiss(ctx.reply)
+    {:ok, view, _html} = live(ctx.conn, ~p"/admin/p/#{ctx.project.id}/replies")
+
+    assert has_element?(view, "#show-all.btn-active")
+    assert has_element?(view, "#conversations #conversation-#{ctx.reply.prospect_id}")
+    assert has_element?(view, "#thread #reply-#{ctx.reply.id}")
+    refute render(view) =~ "All caught up"
+  end
+
   test "someone on the do-not-contact list has no Reply button", ctx do
     {:ok, _} = Outreach.suppress("kate@royaldoodles.example", "unsubscribed")
     {:ok, view, html} = live(ctx.conn, ~p"/admin/p/#{ctx.project.id}/replies")
