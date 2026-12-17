@@ -320,14 +320,14 @@ defmodule ColdForgeWeb.AdminLive.Replies do
     <div
       :if={@conversations != [] or @thread != []}
       id="mailbox"
-      class="grid gap-4 lg:grid-cols-[minmax(18rem,24rem)_1fr] lg:h-[calc(100vh-13rem)] lg:min-h-[28rem]"
+      class="grid gap-4 sm:grid-cols-[14rem_1fr] lg:grid-cols-[18rem_1fr] sm:h-[calc(100vh-13rem)] sm:min-h-[28rem]"
     >
       <%!-- The list. On a phone it gives way to the thread once one is picked. --%>
       <nav
         id="conversations"
         aria-label="Conversations"
         class={[
-          "card bg-base-100 shadow-sm overflow-hidden lg:flex lg:flex-col lg:min-h-0",
+          "card bg-base-100 shadow-sm overflow-hidden sm:flex sm:flex-col sm:min-h-0",
           @picked && "hidden"
         ]}
       >
@@ -339,7 +339,7 @@ defmodule ColdForgeWeb.AdminLive.Replies do
           <p class="mt-2 font-medium text-base-content">All caught up</p>
           <p>Everyone who wrote back has an answer or doesn't need one.</p>
         </div>
-        <ul class="divide-y divide-base-200 lg:flex-1 lg:overflow-y-auto">
+        <ul class="divide-y divide-base-200 sm:flex-1 sm:overflow-y-auto">
           <li :for={c <- @conversations} id={"conversation-#{c.prospect.id}"}>
             <.link
               patch={thread_link(@base, c.prospect.id)}
@@ -387,7 +387,7 @@ defmodule ColdForgeWeb.AdminLive.Replies do
         :if={@person}
         id="thread"
         class={[
-          "card bg-base-100 shadow-sm overflow-hidden lg:flex lg:flex-col lg:min-h-0",
+          "card bg-base-100 shadow-sm overflow-hidden sm:flex sm:flex-col sm:min-h-0",
           not @picked && "hidden"
         ]}
       >
@@ -395,7 +395,7 @@ defmodule ColdForgeWeb.AdminLive.Replies do
           <div class="min-w-0">
             <.link
               patch={@base <> "/replies"}
-              class="lg:hidden text-sm link link-hover mb-1 inline-block"
+              class="sm:hidden text-sm link link-hover mb-1 inline-block"
             >
               <.icon name="hero-arrow-left" class="size-3.5" /> All replies
             </.link>
@@ -433,7 +433,7 @@ defmodule ColdForgeWeb.AdminLive.Replies do
           </div>
         </header>
 
-        <div class="p-5 space-y-4 lg:flex-1 lg:overflow-y-auto">
+        <div class="p-5 space-y-4 sm:flex-1 sm:overflow-y-auto">
           <div :for={reply <- @thread} class="space-y-3">
             <%!-- The email of ours they were answering, folded: it's context. --%>
             <details
