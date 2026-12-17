@@ -231,7 +231,7 @@ defmodule ColdForgeWeb.AdminLive.Prospects do
             id="prospect-trade"
             name="trade"
             value={@trade}
-            prompt="All trades"
+            prompt="All"
             options={Enum.map(@trades, &{"#{&1.label} (#{&1.count})", &1.key})}
           />
         </div>

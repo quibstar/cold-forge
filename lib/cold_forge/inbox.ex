@@ -423,6 +423,18 @@ defmodule ColdForge.Inbox do
     |> MapSet.new()
   end
 
+  @doc """
+  Everything one person has sent back, oldest first, with the email each one
+  answered and our answers to it: the thread the Replies page shows.
+  """
+  def conversation(prospect_id) do
+    Reply
+    |> where([r], r.prospect_id == ^prospect_id)
+    |> order_by([r], asc: r.received_at)
+    |> preload([:prospect, :message, answers: ^from(a in ReplyAnswer, order_by: a.inserted_at)])
+    |> Repo.all()
+  end
+
   def list_replies_for_prospect(prospect_id) do
     Reply
     |> where([r], r.prospect_id == ^prospect_id)
