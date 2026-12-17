@@ -65,7 +65,38 @@ defmodule ColdForgeWeb.RepliesLiveTest do
     assert render(view) =~ "All caught up"
     view |> element("#show-all") |> render_click()
     assert has_element?(view, "#reply-#{ctx.reply.id}", "Answered")
-    assert has_element?(view, "#reply-#{ctx.reply.id}", "how to start")
+    # Our answer sits in the thread under what they wrote.
+    assert has_element?(view, "#thread", "how to start")
+  end
+
+  test "the list shows who wrote and what they said; picking one opens the thread", ctx do
+    prospect = Outreach.get_prospect!(ctx.reply.prospect_id)
+    other = prospect_fixture(ctx.project, email: "sam@riveraroofing.example", first_name: "Sam")
+
+    {:ok, sam} =
+      Inbox.receive_email(%{
+        from: "sam@riveraroofing.example",
+        subject: "Re: Quick question",
+        received_at: DateTime.add(DateTime.utc_now(), 60),
+        body:
+          "Call me Tuesday.\r\n\r\nOn Mon, Dec 14, 2026 at 3:10 PM Kris Allen <kris@example.com>\r\nwrote:\r\n> Hi Sam"
+      })
+
+    {:ok, view, _html} = live(ctx.conn, ~p"/admin/p/#{ctx.project.id}/replies")
+
+    # Newest first, and the newest is open.
+    assert has_element?(view, "#conversation-#{other.id}", "Call me Tuesday.")
+    assert has_element?(view, "#conversation-#{prospect.id}", "We'd certainly be interested")
+    assert has_element?(view, "#thread #reply-#{sam.id}")
+    refute has_element?(view, "#thread #reply-#{ctx.reply.id}")
+    # The quoted history is folded away, not shown as what they said.
+    refute view |> element("#conversation-#{other.id}") |> render() =~ "wrote:"
+
+    view |> element("#conversation-#{prospect.id} a") |> render_click()
+    assert_patch(view, ~p"/admin/p/#{ctx.project.id}/replies?p=#{prospect.id}")
+    assert has_element?(view, "#thread #reply-#{ctx.reply.id}", "We'd certainly be interested")
+    # The email of ours they were answering is there for context.
+    assert has_element?(view, "#sent-#{ctx.reply.id}", "Quick question")
   end
 
   test "No reply needed takes it off the waiting list", ctx do
@@ -86,5 +117,27 @@ defmodule ColdForgeWeb.RepliesLiveTest do
 
     refute has_element?(view, "#answer-#{ctx.reply.id}-button")
     assert html =~ "do-not-contact list"
+  end
+
+  describe "split_quote/1" do
+    alias ColdForgeWeb.AdminLive.Replies
+
+    test "Gmail's \"On … wrote:\", even wrapped over two lines" do
+      assert {"Thanks!", "On Thu, Dec 10, 2026 at 5:06 PM Kris Allen <k@x.com>\nwrote:\n> Hi"} =
+               Replies.split_quote(
+                 "Thanks!\r\n\r\nOn Thu, Dec 10, 2026 at 5:06 PM Kris Allen <k@x.com>\r\nwrote:\r\n> Hi"
+               )
+    end
+
+    test "Outlook's rule and From block" do
+      assert {"Show me", "________________________________\nFrom: Kris" <> _} =
+               Replies.split_quote(
+                 "Show me\r\n________________________________\r\nFrom: Kris\r\nSent: Wed"
+               )
+    end
+
+    test "nothing quoted" do
+      assert {"On Monday works for me.", ""} = Replies.split_quote("On Monday works for me.")
+    end
   end
 end
