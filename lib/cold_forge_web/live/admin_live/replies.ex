@@ -307,21 +307,13 @@ defmodule ColdForgeWeb.AdminLive.Replies do
 
     <div :if={@show == :all and @conversations == []} class="card bg-base-100 shadow-sm">
       <div class="card-body items-center text-center py-16">
-        <%= if @show == :waiting and @people > 0 do %>
-          <.icon name="hero-check-circle" class="size-10 text-success/60" />
-          <h2 class="card-title mt-2">All caught up</h2>
-          <p class="text-base-content/60 max-w-md">
-            Everyone who wrote back has an answer or doesn't need one.
-          </p>
-        <% else %>
-          <.icon name="hero-inbox" class="size-10 text-base-content/30" />
-          <h2 class="card-title mt-2">Nothing back yet</h2>
-          <p class="text-base-content/60 max-w-md">
-            Replies land here once your mail provider is forwarding them. Until
-            then you can still mark someone as replied by hand from the prospect
-            list. <.link navigate={~p"/admin/guide"} class="link">How to set it up</.link>
-          </p>
-        <% end %>
+        <.icon name="hero-inbox" class="size-10 text-base-content/30" />
+        <h2 class="card-title mt-2">Nothing back yet</h2>
+        <p class="text-base-content/60 max-w-md">
+          Replies land here once your mail provider is forwarding them. Until
+          then you can still mark someone as replied by hand from the prospect
+          list. <.link navigate={~p"/admin/guide"} class="link">How to set it up</.link>
+        </p>
       </div>
     </div>
 
