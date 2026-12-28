@@ -127,6 +127,11 @@ defmodule ColdForgeWeb.AdminLive.Guide do
           is worse than no personalisation at all.
         </p>
         <p>
+          Put <code>{"{{greeting}}"}</code>
+          on a line of its own for "Hi Sam," when there's a first name. Without
+          one the line is left out, so the email starts on its first sentence.
+        </p>
+        <p>
           Any CSV column you don't map is kept too, so a <code>Roof Type</code>
           column becomes <code>{"{{roof_type}}"}</code>.
         </p>

@@ -38,6 +38,22 @@ defmodule ColdForge.SendingTest do
       refute message.body =~ "{{"
     end
 
+    test "greets by name, or leaves the greeting line out", ctx do
+      step = %{ctx.step | body: "{{greeting}}\n\nThis is Kris."}
+
+      for {first_name, opening} <- [
+            {"Dana", "Hi Dana,\n\nThis is Kris."},
+            {nil, "This is Kris."},
+            {"  ", "This is Kris."}
+          ] do
+        prospect = prospect_fixture(ctx.project) |> Map.put(:first_name, first_name)
+        {:ok, message} = Sending.deliver_step(prospect, step, ctx.project)
+
+        assert String.starts_with?(message.body, opening)
+        refute message.body =~ "{{"
+      end
+    end
+
     test "replaces the landing URL with a tracked redirect", ctx do
       prospect = prospect_fixture(ctx.project)
 
