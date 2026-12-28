@@ -760,7 +760,8 @@ defmodule ColdForgeWeb.AdminLive.CampaignShow do
                 <code>{"{{title}}"}</code>
                 <code>{"{{industry}}"}</code>
                 — and <code>{"{{first_name|there}}"}</code>
-                falls back when it's blank.
+                falls back when it's blank. <code>{"{{greeting}}"}</code>
+                on its own line is "Hi Sam,", or no line at all without a name.
               </p>
               <p>
                 <code>{"{{link}}"}</code>

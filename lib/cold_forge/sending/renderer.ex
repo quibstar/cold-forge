@@ -79,6 +79,7 @@ defmodule ColdForge.Sending.Renderer do
 
     built_in = %{
       "first_name" => prospect.first_name,
+      "greeting" => greeting(prospect.first_name),
       "last_name" => prospect.last_name,
       "full_name" => Prospect.display_name(prospect),
       "email" => prospect.email,
@@ -101,6 +102,16 @@ defmodule ColdForge.Sending.Renderer do
     defaults
     |> Map.merge(custom, fn _k, default, own -> presence(own) || default end)
     |> Map.merge(built_in, fn _k, less_specific, own -> presence(own) || less_specific end)
+  end
+
+  # The whole opening line, or nothing. "Hi there," tells the reader it went to
+  # everyone, so with no name the line is dropped (`drop_empty_tag_lines/2`) and
+  # the email starts on its first sentence.
+  defp greeting(first_name) do
+    case presence(first_name) do
+      nil -> nil
+      name -> "Hi #{name},"
+    end
   end
 
   defp defaults_of(%{merge_defaults: defaults}) when is_map(defaults) do
