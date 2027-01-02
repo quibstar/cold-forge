@@ -59,6 +59,8 @@ defmodule ColdForgeWeb.Layouts do
       assigns
       |> assign_new(:current_scope, fn -> nil end)
       |> assign_new(:current_path, fn -> nil end)
+      |> assign_new(:current_url, fn -> nil end)
+      |> assign_new(:stale_page, fn -> nil end)
       |> assign_new(:current_project, fn -> nil end)
       |> assign_new(:current_market, fn -> nil end)
       |> assign_new(:breadcrumbs, fn -> [] end)
@@ -136,6 +138,22 @@ defmodule ColdForgeWeb.Layouts do
           </div>
         </div>
       </header>
+
+      <%!-- Shown while the browser still has the stylesheet from before a deploy,
+      so it may only use classes that were already in use. --%>
+      <div
+        :if={@stale_page == :notice}
+        id="update-notice"
+        role="status"
+        class="shrink-0 bg-base-100 border-b border-base-300 px-4 sm:px-6"
+      >
+        <div class="mx-auto max-w-7xl py-2 flex items-center gap-2">
+          <p class="flex-1 text-sm">
+            Cold Forge was updated. Finish what you're typing, then refresh.
+          </p>
+          <.link href={@current_url} class="btn btn-primary btn-sm">Refresh</.link>
+        </div>
+      </div>
 
       <main class="flex-1 overflow-y-auto px-4 sm:px-6 py-5">
         <div class="mx-auto max-w-7xl">
