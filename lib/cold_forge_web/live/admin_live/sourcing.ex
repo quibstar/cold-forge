@@ -561,12 +561,12 @@ defmodule ColdForgeWeb.AdminLive.Sourcing do
             placeholder="Roofing, siding, windows & doors, deck builder"
           />
           <p :if={(@form[:provider].value || "places") == "places"} class="text-xs opacity-60 -mt-3">
-            Separate trades with commas. Anything works — it's searched as you write it.
+            Separate each kind of business with a comma. Anything works — it's searched as you write it.
             These have tuned searches built in: {Enum.map_join(
               Source.segments_for("places"),
               ", ",
               &humanize/1
-            )}. Add other wordings of one trade with <code>|</code>, like <code>deck builder | deck contractor</code>.
+            )}. Add other wordings for the same kind with <code>|</code>, like <code>deck builder | deck contractor</code>.
           </p>
           <p :if={@form[:provider].value == "permits"} class="text-xs opacity-60 -mt-3">
             Separate them with commas. Permits know: {Enum.map_join(

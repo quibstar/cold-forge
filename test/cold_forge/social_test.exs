@@ -6,7 +6,7 @@ defmodule ColdForge.SocialTest do
   alias ColdForge.Social
 
   setup do
-    %{project: project_fixture(name: "Furizzma")}
+    %{project: project_fixture(name: "Social test brand")}
   end
 
   defp post(slug, days, deliveries) do
@@ -54,7 +54,7 @@ defmodule ColdForge.SocialTest do
   end
 
   test "projects don't see each other's posts", %{project: p} do
-    other = project_fixture(name: "ExteriorPro")
+    other = project_fixture(name: "Another brand on social")
     {:ok, 1} = Social.sync(p.slug, [post("same-name", -1, [])])
     {:ok, 0} = Social.sync(other.slug, [])
 

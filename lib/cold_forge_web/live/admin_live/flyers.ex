@@ -296,11 +296,11 @@ defmodule ColdForgeWeb.AdminLive.Flyers do
         <.input field={@place_form[:phone]} label="Phone" />
         <.input
           field={@place_form[:trade]}
-          label="Trade (optional)"
+          label="Type of business (optional)"
           placeholder="roofing"
         />
         <p class="text-xs opacity-60 -mt-2">
-          Names the trade at the top of the flyer, and tells the landing page which trade to show.
+          Goes at the top of the flyer, and tells the landing page what to show.
         </p>
         <.input
           field={@place_form[:status]}
@@ -596,7 +596,7 @@ defmodule ColdForgeWeb.AdminLive.Flyers do
           >
             <.input field={@new_place[:venue_name]} label="Or by hand" placeholder="ABC Supply" />
             <.input field={@new_place[:address]} placeholder="Wyoming, MI" />
-            <.input field={@new_place[:trade]} placeholder="Trade (optional)" />
+            <.input field={@new_place[:trade]} placeholder="Type of business (optional)" />
             <button type="submit" class="btn btn-sm mb-2">Add</button>
           </.form>
         </div>
@@ -631,7 +631,7 @@ defmodule ColdForgeWeb.AdminLive.Flyers do
             />
             <.input
               field={@content_form[:trade_eyebrow]}
-              label="…when a place names a trade"
+              label="…when a place has a type of business"
               placeholder="For {{trade}} contractors"
             />
           </div>
