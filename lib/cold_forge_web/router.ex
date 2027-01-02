@@ -173,6 +173,9 @@ defmodule ColdForgeWeb.Router do
       live "/p/:project_id/prospects/import", AdminLive.Import, :new
       live "/p/:project_id/prospects/do-not-contact", AdminLive.DoNotContact, :index
 
+      # Social media belongs to the whole project, not one campaign.
+      live "/p/:project_id/social", AdminLive.Social, :index
+
       live "/p/:project_id/surveys", AdminLive.Surveys, :index
       live "/p/:project_id/surveys/new", AdminLive.Surveys, :new
       live "/p/:project_id/surveys/:id", AdminLive.SurveyShow, :show

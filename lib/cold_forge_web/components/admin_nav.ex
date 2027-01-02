@@ -141,7 +141,8 @@ defmodule ColdForgeWeb.AdminNav do
       tab("Campaigns", [
         page("Campaigns", base,
           also: ["/c", "/campaigns", "/postcards", "/activity"] |> Enum.map(&(base <> &1))
-        )
+        ),
+        page("Social", base <> "/social")
       ]),
       tab("People", [
         page("Everyone", base <> "/prospects"),
