@@ -5,6 +5,10 @@ defmodule ColdForgeWeb.AdminLive.Nav do
   The layout needs `current_path`, `current_project` and `current_market` to draw
   the tabs. None is derivable from the socket alone, so this runs `on_mount` for
   every admin LiveView instead of being repeated in each one.
+
+  It also catches a page left open across a deploy. The browser then gets new
+  markup from the server while still holding the stylesheet and JS it loaded
+  before, and anything restyled since comes out broken.
   """
 
   import Phoenix.Component
@@ -17,12 +21,24 @@ defmodule ColdForgeWeb.AdminLive.Nav do
   def on_mount(:default, params, _session, socket) do
     socket =
       socket
+      |> assign(:stale_page, stale_page(socket))
       |> assign_current_project(params)
       |> assign_current_market(params)
       |> Phoenix.Component.assign_new(:breadcrumbs, fn -> [] end)
       |> attach_hook(:track_path, :handle_params, &track_path/3)
 
     {:cont, socket}
+  end
+
+  # Following a link leaves nothing half-typed behind, so that page can load in
+  # full and pick up the new files. A reconnect lands on a page someone may be in
+  # the middle of writing on, so that one only gets a notice.
+  defp stale_page(socket) do
+    cond do
+      not static_changed?(socket) -> nil
+      get_connect_params(socket)["_mounts"] == 0 -> :reload
+      true -> :notice
+    end
   end
 
   # `:project_id` is in the route for every project-scoped page, so the tabs
@@ -65,6 +81,13 @@ defmodule ColdForgeWeb.AdminLive.Nav do
     do: socket |> assign(:current_market, nil) |> assign(:market_id, nil)
 
   defp track_path(_params, uri, socket) do
-    {:cont, assign(socket, :current_path, URI.parse(uri).path)}
+    %URI{path: path, query: query} = URI.parse(uri)
+    url = if query, do: "#{path}?#{query}", else: path
+
+    if socket.assigns.stale_page == :reload do
+      {:halt, redirect(socket, to: url)}
+    else
+      {:cont, assign(socket, current_path: path, current_url: url)}
+    end
   end
 end
