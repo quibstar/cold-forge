@@ -464,8 +464,8 @@ defmodule ColdForgeWeb.AdminLive.Postcards do
                 id="filter-trade"
                 name="filters[trade]"
                 value={@filters.trade}
-                label="Trade"
-                options={[{"All trades", "all"} | Enum.map(@trades, &{&1.label, &1.key})]}
+                label="Type of business"
+                options={[{"All", "all"} | Enum.map(@trades, &{&1.label, &1.key})]}
               />
             </div>
             <div class="grid gap-3 sm:grid-cols-2">

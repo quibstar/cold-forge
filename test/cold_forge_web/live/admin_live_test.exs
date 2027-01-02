@@ -591,4 +591,19 @@ defmodule ColdForgeWeb.AdminLiveTest do
     assert has_element?(view, "#addresses", "hello.furizzma.com")
     assert other.id
   end
+
+  test "the shared pages don't say trades: a venue list has none", %{conn: conn} do
+    project = project_fixture(name: "Venues wording test")
+    prospect_fixture(project, company: "The Tip Top", phone: "616-555-0101", industry: "bar")
+    prospect_fixture(project, company: "Pyramid", phone: "616-555-0102", industry: "music venue")
+
+    for page <- ~w(calls postcards prospects sourcing/new flyers) do
+      {:ok, view, _html} = live(conn, "/admin/p/#{project.id}/#{page}")
+      text = view |> render() |> LazyHTML.from_document() |> LazyHTML.text()
+      refute text =~ ~r/\btrades?\b/i, "#{page} says trade"
+    end
+
+    {:ok, calls, _html} = live(conn, ~p"/admin/p/#{project.id}/calls")
+    assert has_element?(calls, "#call-trade-filter", "All")
+  end
 end
