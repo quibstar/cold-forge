@@ -1,11 +1,10 @@
 defmodule ColdForgeWeb.AdminLive.Nav do
   @moduledoc """
-  Keeps the admin layout's sidebar in sync with wherever you are.
+  Tells the admin layout which project and campaign you're in.
 
-  The layout needs `current_path` (to highlight a nav item) and
-  `current_project` (to decide whether the per-project section exists at all).
-  Neither is derivable from the socket alone, so this runs `on_mount` for every
-  admin LiveView instead of being repeated in each one.
+  The layout needs `current_path`, `current_project` and `current_market` to draw
+  the tabs. None is derivable from the socket alone, so this runs `on_mount` for
+  every admin LiveView instead of being repeated in each one.
   """
 
   import Phoenix.Component
@@ -13,6 +12,7 @@ defmodule ColdForgeWeb.AdminLive.Nav do
 
   alias ColdForge.{Markets, Outreach}
   alias ColdForge.Markets.Market
+  alias ColdForgeWeb.AdminLive.Projects
 
   def on_mount(:default, params, _session, socket) do
     socket =
@@ -25,15 +25,15 @@ defmodule ColdForgeWeb.AdminLive.Nav do
     {:cont, socket}
   end
 
-  # `:project_id` is in the route for every project-scoped page, so the sidebar
-  # section follows the URL rather than a stored selection that could go stale.
+  # `:project_id` is in the route for every project-scoped page, so the tabs
+  # follow the URL rather than a stored selection that could go stale.
   defp assign_current_project(socket, %{"project_id" => project_id}) do
-    socket
-    |> assign(:current_project, Outreach.get_project!(project_id))
-    # Listed under the project in the sidebar. Read on mount, which every
-    # create, rename and delete ends in, so the list can't go stale.
-    |> assign(:current_project_markets, Markets.list_markets(project_id))
+    assign(socket, :current_project, Outreach.get_project!(project_id))
   end
+
+  # A project's details form is one of its settings, so it gets the tabs too.
+  defp assign_current_project(%{view: Projects} = socket, %{"id" => id}),
+    do: assign(socket, :current_project, Outreach.get_project!(id))
 
   defp assign_current_project(socket, _params), do: assign(socket, :current_project, nil)
 

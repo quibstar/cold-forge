@@ -10,8 +10,6 @@ defmodule ColdForgeWeb.AdminLive.Campaigns do
   """
   use ColdForgeWeb, :live_view
 
-  import ColdForgeWeb.ProjectTabs
-
   alias ColdForge.{Markets, Outreach}
   alias ColdForge.Outreach.Campaign
   alias ColdForge.Repo
@@ -84,8 +82,6 @@ defmodule ColdForgeWeb.AdminLive.Campaigns do
   @impl true
   def render(%{live_action: :index} = assigns) do
     ~H"""
-    <.project_tabs project={@current_project} market={@current_market} current_path={@current_path} />
-
     <div class="flex justify-end mb-4">
       <.link navigate={@base <> "/campaigns/new"} class="btn btn-primary btn-sm">
         <.icon name="hero-plus" class="size-4" /> New email sequence

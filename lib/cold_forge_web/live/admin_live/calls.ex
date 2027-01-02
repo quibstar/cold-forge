@@ -16,8 +16,6 @@ defmodule ColdForgeWeb.AdminLive.Calls do
   """
   use ColdForgeWeb, :live_view
 
-  import ColdForgeWeb.ProjectTabs
-
   alias ColdForge.Calling
   alias ColdForge.Calling.Call
   alias ColdForge.Outreach
@@ -80,8 +78,6 @@ defmodule ColdForgeWeb.AdminLive.Calls do
   @impl true
   def render(assigns) do
     ~H"""
-    <.project_tabs project={@current_project} market={@current_market} current_path={@current_path} />
-
     <div :if={@current_project.phone in [nil, ""]} class="alert alert-warning mb-4">
       <.icon name="hero-exclamation-triangle" class="size-5 shrink-0" />
       <span>

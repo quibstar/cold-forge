@@ -7,7 +7,6 @@ defmodule ColdForgeWeb.AdminLive.Surveys do
   """
   use ColdForgeWeb, :live_view
 
-  import ColdForgeWeb.ProjectTabs
   import ColdForgeWeb.SurveyQuestions
 
   alias ColdForge.Survey
@@ -77,8 +76,6 @@ defmodule ColdForgeWeb.AdminLive.Surveys do
   @impl true
   def render(%{live_action: :index} = assigns) do
     ~H"""
-    <.project_tabs project={@current_project} market={@current_market} current_path={@current_path} />
-
     <div class="flex justify-end mb-4">
       <.link navigate={~p"/admin/p/#{@project_id}/surveys/new"} class="btn btn-primary btn-sm">
         <.icon name="hero-plus" class="size-4" /> New survey

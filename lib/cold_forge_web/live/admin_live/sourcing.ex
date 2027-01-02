@@ -17,8 +17,6 @@ defmodule ColdForgeWeb.AdminLive.Sourcing do
   """
   use ColdForgeWeb, :live_view
 
-  import ColdForgeWeb.ProjectTabs
-
   alias ColdForge.Sourcing
   alias ColdForge.Sourcing.{Org, Source, Towns}
 
@@ -34,7 +32,7 @@ defmodule ColdForgeWeb.AdminLive.Sourcing do
 
   defp apply_action(socket, :index, %{"project_id" => project_id}) do
     socket
-    |> assign(:page_title, "Sourcing")
+    |> assign(:page_title, "Find people")
     |> assign(:page_subtitle, "Saved searches that fill this project.")
     |> assign(:breadcrumbs, [])
     |> assign(:source, nil)
@@ -46,9 +44,9 @@ defmodule ColdForgeWeb.AdminLive.Sourcing do
 
   defp apply_action(socket, :new, %{"project_id" => project_id}) do
     socket
-    |> assign(:page_title, "New source")
+    |> assign(:page_title, "New search")
     |> assign(:page_subtitle, nil)
-    |> assign(:breadcrumbs, [{"Sourcing", socket.assigns.base <> "/sourcing"}])
+    |> assign(:breadcrumbs, [{"Find people", socket.assigns.base <> "/sourcing"}])
     |> assign(:market_options, ColdForge.Markets.options(project_id))
     |> assign(:campaign_options, campaign_options(project_id))
     |> assign(:source, %Source{project_id: project_id})
@@ -64,7 +62,7 @@ defmodule ColdForgeWeb.AdminLive.Sourcing do
     socket
     |> assign(:page_title, source.name)
     |> assign(:page_subtitle, "What it looks for, and where.")
-    |> assign(:breadcrumbs, [{"Sourcing", socket.assigns.base <> "/sourcing"}])
+    |> assign(:breadcrumbs, [{"Find people", socket.assigns.base <> "/sourcing"}])
     |> assign(:market_options, ColdForge.Markets.options(source.project_id))
     |> assign(:campaign_options, campaign_options(source.project_id))
     |> assign(:source, source)
@@ -86,7 +84,7 @@ defmodule ColdForgeWeb.AdminLive.Sourcing do
       :page_subtitle,
       "Looking for #{segments_sentence(source)} in #{places_sentence(source)}."
     )
-    |> assign(:breadcrumbs, [{"Sourcing", socket.assigns.base <> "/sourcing"}])
+    |> assign(:breadcrumbs, [{"Find people", socket.assigns.base <> "/sourcing"}])
     |> assign(:source, source)
     |> assign(:plan, Source.plan(source))
     |> assign(:status, "email")
@@ -448,20 +446,17 @@ defmodule ColdForgeWeb.AdminLive.Sourcing do
   @impl true
   def render(%{live_action: :index} = assigns) do
     ~H"""
-    <.project_tabs project={@current_project} market={@current_market} current_path={@current_path} />
-
     <div class="flex justify-end mb-4">
       <.link
         navigate={@base <> "/sourcing/new"}
         class="btn btn-primary btn-sm"
       >
-        New source
+        New search
       </.link>
     </div>
 
     <p :if={@sources == []} class="text-sm opacity-70 py-10 text-center">
-      No searches yet. A source is a thing you're selling, a project to put the prospects in,
-      and the trades and towns to look in.
+      No searches yet. A search looks for the kinds of businesses you name, in the towns you name.
     </p>
 
     <div class="grid gap-3">
@@ -492,8 +487,6 @@ defmodule ColdForgeWeb.AdminLive.Sourcing do
 
   def render(%{live_action: action} = assigns) when action in [:new, :edit] do
     ~H"""
-    <.project_tabs project={@current_project} market={@current_market} current_path={@current_path} />
-
     <.form for={@form} id="source-form" phx-change="validate" phx-submit="save" class="grid gap-4">
       <div class="card bg-base-100 shadow-sm">
         <div class="card-body gap-4">
@@ -645,8 +638,6 @@ defmodule ColdForgeWeb.AdminLive.Sourcing do
 
   def render(%{live_action: :show} = assigns) do
     ~H"""
-    <.project_tabs project={@current_project} market={@current_market} current_path={@current_path} />
-
     <div class="card bg-base-100 shadow-sm mb-4">
       <div class="card-body gap-3">
         <div class="flex flex-wrap items-center gap-2">

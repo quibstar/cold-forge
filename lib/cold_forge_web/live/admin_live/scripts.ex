@@ -9,8 +9,6 @@ defmodule ColdForgeWeb.AdminLive.Scripts do
   """
   use ColdForgeWeb, :live_view
 
-  import ColdForgeWeb.ProjectTabs
-
   alias ColdForge.Calling.Scripts
   alias ColdForge.Outreach
   alias ColdForge.Outreach.{CallScript, Prospect}
@@ -151,8 +149,6 @@ defmodule ColdForgeWeb.AdminLive.Scripts do
   @impl true
   def render(assigns) do
     ~H"""
-    <.project_tabs project={@current_project} market={@current_market} current_path={@current_path} />
-
     <div class="grid gap-4 lg:grid-cols-3">
       <div class="lg:col-span-2 space-y-4">
         <.script_list

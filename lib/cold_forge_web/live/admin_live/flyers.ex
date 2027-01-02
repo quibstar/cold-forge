@@ -12,7 +12,7 @@ defmodule ColdForgeWeb.AdminLive.Flyers do
   """
   use ColdForgeWeb, :live_view
 
-  import ColdForgeWeb.ProjectTabs
+  import ColdForgeWeb.Wording
 
   alias ColdForge.{Flyers, Markets, Outreach, Sourcing}
   alias ColdForge.Flyers.{Content, Placement}
@@ -279,8 +279,6 @@ defmodule ColdForgeWeb.AdminLive.Flyers do
   @impl true
   def render(%{live_action: :edit} = assigns) do
     ~H"""
-    <.project_tabs project={@current_project} market={@current_market} current_path={@current_path} />
-
     <.form
       for={@place_form}
       id="place-form"
@@ -343,8 +341,6 @@ defmodule ColdForgeWeb.AdminLive.Flyers do
       |> assign(:per_page, @per_page)
 
     ~H"""
-    <.project_tabs project={@current_project} market={@current_market} current_path={@current_path} />
-
     <div class="grid gap-4">
       <div :if={is_nil(@content.headline)} class="alert alert-info text-sm">
         <.icon name="hero-information-circle" class="size-5 shrink-0" />

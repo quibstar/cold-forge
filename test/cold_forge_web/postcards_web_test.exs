@@ -92,7 +92,7 @@ defmodule ColdForgeWeb.PostcardsWebTest do
     assert html =~ "For the crew at Herbert Roofing"
     assert html =~ "4370 Chicago Dr. SW #547"
     assert html =~ "Offline mobile app"
-    refute html =~ "admin-drawer"
+    refute html =~ "admin-header"
   end
 
   test "prints in the project's own brand", %{conn: conn, project: project} do

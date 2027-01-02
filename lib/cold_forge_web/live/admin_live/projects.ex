@@ -17,7 +17,6 @@ defmodule ColdForgeWeb.AdminLive.Projects do
   def mount(_params, _session, socket) do
     {:ok,
      socket
-     |> assign(:projects, Outreach.list_projects())
      |> allow_upload(:logo,
        accept: ~w(.png .jpg .jpeg),
        max_entries: 1,
@@ -28,16 +27,6 @@ defmodule ColdForgeWeb.AdminLive.Projects do
   @impl true
   def handle_params(params, _uri, socket) do
     {:noreply, apply_action(socket, socket.assigns.live_action, params)}
-  end
-
-  defp apply_action(socket, :index, _params) do
-    socket
-    |> assign(:page_title, "Projects")
-    |> assign(:page_subtitle, "One per idea. Each has its own from-address and landing page.")
-    # Reset explicitly: this LiveView also serves new/edit, and their trail
-    # would otherwise linger after navigating back to the list.
-    |> assign(:breadcrumbs, [])
-    |> assign(:project, nil)
   end
 
   defp apply_action(socket, :new, _params) do
@@ -91,11 +80,11 @@ defmodule ColdForgeWeb.AdminLive.Projects do
      |> assign_form(Outreach.change_project(project))}
   end
 
-  def handle_event("toggle_active", %{"id" => id}, socket) do
-    project = Outreach.get_project!(id)
-    {:ok, _} = Outreach.update_project(project, %{active: not project.active})
+  def handle_event("toggle_active", _params, socket) do
+    project = socket.assigns.project
+    {:ok, project} = Outreach.update_project(project, %{active: not project.active})
 
-    {:noreply, assign(socket, :projects, Outreach.list_projects())}
+    {:noreply, assign(socket, project: project, current_project: project)}
   end
 
   # Written under priv/static so a mail client can fetch it without a session.
@@ -154,70 +143,6 @@ defmodule ColdForgeWeb.AdminLive.Projects do
   end
 
   @impl true
-  def render(%{live_action: :index} = assigns) do
-    ~H"""
-    <div class="flex justify-end mb-4">
-      <.link navigate={~p"/admin/projects/new"} class="btn btn-primary btn-sm">
-        <.icon name="hero-plus" class="size-4" /> New project
-      </.link>
-    </div>
-
-    <div class="card bg-base-100 shadow-sm">
-      <div class="overflow-x-auto">
-        <table class="table">
-          <thead>
-            <tr>
-              <th>Project</th>
-              <th>From</th>
-              <th>Landing page</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr :if={@projects == []}>
-              <td colspan="4" class="text-center text-base-content/50 py-8">
-                No projects yet.
-              </td>
-            </tr>
-            <tr :for={project <- @projects}>
-              <td>
-                <.link navigate={~p"/admin/p/#{project.id}"} class="font-medium hover:text-primary">
-                  {project.name}
-                </.link>
-                <div class="text-xs text-base-content/50">/{project.slug}</div>
-              </td>
-              <td class="text-sm">
-                <div>{project.from_name}</div>
-                <div class="text-xs text-base-content/50">{project.from_email}</div>
-              </td>
-              <td class="text-sm max-w-xs truncate">
-                <span :if={project.landing_url} class="text-base-content/70">
-                  {project.landing_url}
-                </span>
-                <span :if={is_nil(project.landing_url)} class="text-base-content/40">
-                  not set
-                </span>
-              </td>
-              <td class="text-right whitespace-nowrap">
-                <button
-                  phx-click="toggle_active"
-                  phx-value-id={project.id}
-                  class={["btn btn-xs", if(project.active, do: "btn-ghost", else: "btn-warning")]}
-                >
-                  {if project.active, do: "Active", else: "Paused"}
-                </button>
-                <.link navigate={~p"/admin/projects/#{project.id}/edit"} class="btn btn-xs btn-ghost">
-                  Edit
-                </.link>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-    """
-  end
-
   def render(assigns) do
     ~H"""
     <div class="card bg-base-100 shadow-sm">
@@ -391,7 +316,19 @@ defmodule ColdForgeWeb.AdminLive.Projects do
             bulk, and it costs you the Primary tab. An uploaded logo wins over a URL.
           </p>
 
-          <div class="flex justify-end gap-2 pt-2">
+          <div class="flex flex-wrap justify-end gap-2 pt-2">
+            <button
+              :if={@live_action == :edit}
+              type="button"
+              id="toggle-active"
+              phx-click="toggle_active"
+              data-confirm={
+                @project.active && "Pause #{@project.name}? Its emails stop until you start it again."
+              }
+              class="btn btn-ghost mr-auto"
+            >
+              {if @project.active, do: "Pause project", else: "Start project again"}
+            </button>
             <.link navigate={~p"/admin/projects"} class="btn btn-ghost">Cancel</.link>
             <button type="submit" class="btn btn-primary" phx-disable-with="Saving…">
               Save project
