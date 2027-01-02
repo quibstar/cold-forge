@@ -8,8 +8,6 @@ defmodule ColdForgeWeb.AdminLive.Prospects do
   """
   use ColdForgeWeb, :live_view
 
-  import ColdForgeWeb.ProjectTabs
-
   alias ColdForge.MergeFields
   alias ColdForge.Outreach
   alias ColdForge.Outreach.Prospect
@@ -203,8 +201,6 @@ defmodule ColdForgeWeb.AdminLive.Prospects do
   @impl true
   def render(%{live_action: :index} = assigns) do
     ~H"""
-    <.project_tabs project={@current_project} market={@current_market} current_path={@current_path} />
-
     <div class="flex flex-col sm:flex-row gap-3 sm:items-end justify-between mb-4">
       <form
         id="prospect-filters"
@@ -237,7 +233,7 @@ defmodule ColdForgeWeb.AdminLive.Prospects do
         </div>
       </form>
 
-      <div class="flex gap-2">
+      <div class="flex flex-wrap gap-2">
         <.link
           id="do-not-contact-link"
           navigate={~p"/admin/p/#{@project_id}/prospects/do-not-contact"}

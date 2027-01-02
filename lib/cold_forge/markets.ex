@@ -11,6 +11,7 @@ defmodule ColdForge.Markets do
   """
   import Ecto.Query
 
+  alias ColdForge.{Calling, Contacts, Inbox}
   alias ColdForge.Calling.Call
   alias ColdForge.Inbox.Reply
   alias ColdForge.Markets.Market
@@ -119,6 +120,28 @@ defmodule ColdForge.Markets do
 
   defp blank_to_nil(""), do: nil
   defp blank_to_nil(id), do: id
+
+  @doc """
+  What's waiting on a person in a project, or in one of its campaigns: replies
+  to answer, contacts due a follow-up, and people who can be called now.
+  """
+  def to_do(project_id, market_id \\ nil) do
+    opts = [market_id: market_id]
+
+    %{
+      replies: Inbox.waiting_count(project_id, opts),
+      contacts: Contacts.counts(project_id, opts).due,
+      calls: Calling.queue_size(project_id, opts)
+    }
+  end
+
+  @doc "How many of a project's email sequences are sending."
+  def sending_count(project_id) do
+    Repo.aggregate(
+      from(c in Campaign, where: c.project_id == ^project_id and c.status == "active"),
+      :count
+    )
+  end
 
   @doc """
   The headline numbers for one campaign: what it holds, what's gone out, and

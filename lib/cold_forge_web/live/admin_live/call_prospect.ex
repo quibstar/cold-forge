@@ -30,8 +30,6 @@ defmodule ColdForgeWeb.AdminLive.CallProspect do
   """
   use ColdForgeWeb, :live_view
 
-  import ColdForgeWeb.ProjectTabs
-
   alias ColdForge.{Calling, Outreach}
   alias ColdForge.Calling.Call
   alias ColdForge.Outreach.{CallScripts, Prospect}
@@ -160,8 +158,6 @@ defmodule ColdForgeWeb.AdminLive.CallProspect do
   @impl true
   def render(assigns) do
     ~H"""
-    <.project_tabs project={@current_project} market={@current_market} current_path={@current_path} />
-
     <div class="space-y-6">
       <.link navigate={@base <> "/calls"} class="text-sm text-primary hover:underline">
         ← Back to the queue

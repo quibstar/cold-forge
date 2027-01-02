@@ -13,8 +13,6 @@ defmodule ColdForgeWeb.AdminLive.Replies do
   """
   use ColdForgeWeb, :live_view
 
-  import ColdForgeWeb.ProjectTabs
-
   alias ColdForge.{Inbox, Outreach}
   alias ColdForge.Inbox.{Answering, Reply}
   alias ColdForge.Outreach.Prospect
@@ -275,8 +273,6 @@ defmodule ColdForgeWeb.AdminLive.Replies do
       )
 
     ~H"""
-    <.project_tabs project={@current_project} market={@current_market} current_path={@current_path} />
-
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
       <p class="text-sm text-base-content/60">
         {@people} {if @people == 1, do: "person has", else: "people have"} written back.
@@ -320,7 +316,7 @@ defmodule ColdForgeWeb.AdminLive.Replies do
     <div
       :if={@show == :waiting or @conversations != []}
       id="mailbox"
-      class="grid gap-4 sm:grid-cols-[14rem_1fr] lg:grid-cols-[18rem_1fr] sm:h-[calc(100vh-13rem)] sm:min-h-[28rem]"
+      class="grid gap-4 sm:grid-cols-[14rem_1fr] lg:grid-cols-[18rem_1fr] sm:h-[calc(100vh-20rem)] sm:min-h-[28rem]"
     >
       <%!-- The list. On a phone it gives way to the thread once one is picked. --%>
       <nav

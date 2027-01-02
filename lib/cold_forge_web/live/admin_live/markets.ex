@@ -9,7 +9,7 @@ defmodule ColdForgeWeb.AdminLive.Markets do
   """
   use ColdForgeWeb, :live_view
 
-  import ColdForgeWeb.ProjectTabs
+  import ColdForgeWeb.ToDo
 
   alias ColdForge.Markets
   alias ColdForge.Markets.Market
@@ -40,6 +40,7 @@ defmodule ColdForgeWeb.AdminLive.Markets do
 
     socket
     |> assign(:markets, markets)
+    |> assign(:to_do, Markets.to_do(socket.assigns.project_id))
     |> assign(:summaries, Map.new(markets, &{&1.id, Markets.summary(&1)}))
     |> assign(:unassigned, Markets.unassigned(socket.assigns.project_id))
   end
@@ -78,8 +79,6 @@ defmodule ColdForgeWeb.AdminLive.Markets do
   @impl true
   def render(assigns) do
     ~H"""
-    <.project_tabs project={@current_project} market={@current_market} current_path={@current_path} />
-
     <div :if={@live_action == :new} class="card bg-base-100 shadow-sm mb-6 max-w-xl">
       <div class="card-body">
         <h2 class="card-title text-base">New campaign</h2>
@@ -100,45 +99,41 @@ defmodule ColdForgeWeb.AdminLive.Markets do
       </div>
     </div>
 
-    <div :if={@live_action != :new} class="flex justify-end mb-4">
+    <div :if={@live_action != :new} class="card bg-base-100 shadow-sm mb-6">
+      <div class="card-body">
+        <h2 class="card-title text-base">Waiting on you</h2>
+        <.to_do id="to-do" base={~p"/admin/p/#{@project_id}"} counts={@to_do} />
+      </div>
+    </div>
+
+    <div :if={@live_action != :new} class="flex items-center justify-between gap-2 mb-3">
+      <h2 class="text-lg font-semibold">Campaigns</h2>
       <.link navigate={~p"/admin/p/#{@project_id}/c/new"} class="btn btn-primary btn-sm">
         <.icon name="hero-plus" class="size-4" /> New campaign
       </.link>
     </div>
 
     <div :if={@markets == [] and @live_action != :new} class="card bg-base-100 shadow-sm">
-      <div class="card-body items-center text-center py-16">
-        <.icon name="hero-flag" class="size-10 text-base-content/30" />
-        <h2 class="card-title mt-2">No campaigns yet</h2>
-        <p class="text-base-content/60 max-w-md">
-          A campaign is one push: a state, a city or a kind of business. It holds
-          its searches, its people, its emails, calls and postcards, and what
-          came back.
+      <div class="card-body">
+        <p class="text-base-content/70 max-w-xl">
+          No campaigns yet. A campaign is one push, like a city or a kind of
+          business. It holds the people you're after and the emails, calls and
+          postcards you send them.
         </p>
-        <.link navigate={~p"/admin/p/#{@project_id}/c/new"} class="btn btn-primary mt-4">
-          Create one
-        </.link>
       </div>
     </div>
 
-    <div id="markets" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div :if={@live_action != :new} id="markets" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <div :for={m <- @markets} id={"market-#{m.id}"} class="card bg-base-100 shadow-sm">
         <div class="card-body">
           <.link
             navigate={~p"/admin/p/#{@project_id}/c/#{m.id}"}
-            class="font-semibold hover:text-primary truncate"
+            class="text-lg font-semibold hover:text-primary break-words"
           >
             {m.name}
           </.link>
-          <p class="text-xs text-base-content/50">
-            {plural(@summaries[m.id].searches, "search", "searches")} · {plural(
-              @summaries[m.id].sequences,
-              "email sequence",
-              "email sequences"
-            )}
-            <span :if={@summaries[m.id].active_sequences > 0} class="text-success">
-              · {@summaries[m.id].active_sequences} sending
-            </span>
+          <p class="text-sm text-base-content/60">
+            {if @summaries[m.id].active_sequences > 0, do: "Emails sending", else: "No emails sending"}
           </p>
 
           <div class="grid grid-cols-4 gap-2 mt-3 text-center">
@@ -206,11 +201,8 @@ defmodule ColdForgeWeb.AdminLive.Markets do
     ~H"""
     <div>
       <div class="text-lg font-semibold tabular-nums">{@value}</div>
-      <div class="text-xs text-base-content/50">{@label}</div>
+      <div class="text-xs text-base-content/60">{@label}</div>
     </div>
     """
   end
-
-  defp plural(1, one, _many), do: "1 #{one}"
-  defp plural(n, _one, many), do: "#{n} #{many}"
 end

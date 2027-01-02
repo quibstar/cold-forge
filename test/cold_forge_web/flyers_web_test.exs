@@ -73,7 +73,7 @@ defmodule ColdForgeWeb.FlyersWebTest do
       # The logo on every sheet.
       assert length(Regex.scan(~r/aria-label="ExteriorPro"/, html)) == 2
       # Standalone: none of the admin chrome.
-      refute html =~ "admin-drawer"
+      refute html =~ "admin-header"
     end
 
     test "a preview says it's a preview", %{conn: conn, project: project, placement: placement} do

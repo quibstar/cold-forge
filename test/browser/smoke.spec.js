@@ -5,7 +5,7 @@ import { test, expect } from "@playwright/test";
  *
  * Everything else is covered by `mix test`, which renders HTML on the server
  * and never runs a stylesheet or a line of client JS. That blind spot is not
- * theoretical: the mobile sidebar was completely broken — it did not open at
+ * theoretical: the old mobile sidebar was completely broken — it did not open at
  * all — while every server-side test passed, because the markup was correct
  * and the failure was in CSS.
  *
@@ -17,67 +17,50 @@ import { test, expect } from "@playwright/test";
 // Every test starts signed in: the session is established once in
 // global-setup.js and reused, so nothing here spends time — or flakes — on a
 // log-in form that is not what it is testing.
-// The drawer slides, and Playwright refuses to click a moving target. Waiting
-// on the element's own animations beats guessing a delay: it is exact, and it
-// does not silently pass if the transition is later made longer.
-async function settled(locator) {
-  await locator.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
-}
-
 async function open(page, path) {
   await page.goto(path);
   // Typing or clicking before LiveView has connected is lost: the page arrives
   // as static HTML and the websocket's first patch replaces it.
-  await page.waitForFunction(() => window.liveSocket?.isConnected?.() === true);
+  await page.waitForSelector("[data-phx-main].phx-connected");
 }
 
-test.describe("mobile drawer", () => {
-  test.skip(({ isMobile }) => !isMobile, "only meaningful at phone width");
-
+test.describe("account menu", () => {
   test("opens, and closes itself on navigation", async ({ page }) => {
     await open(page, "/admin");
 
-    const drawer = page.locator(".drawer-side aside");
-    // Off-canvas rather than absent, so `toBeVisible` would pass either way —
-    // the question is whether it is on screen.
-    await expect(drawer).not.toBeInViewport();
+    const menu = page.locator("#account-menu");
+    await expect(menu).toBeHidden();
 
-    await page.getByLabel("Open navigation").click();
-    await expect(drawer).toBeInViewport();
-    await settled(drawer);
+    await page.locator("#account-menu-button").click();
+    await expect(menu).toBeVisible();
 
-    // The bug this suite exists for: following a link left the drawer sitting
-    // on top of the page it had just taken you to.
-    await page.locator(".drawer-side").getByRole("link", { name: "Projects" }).click();
-    await expect(page).toHaveURL(/\/admin\/projects/);
-    await expect(drawer).not.toBeInViewport();
+    // The old sidebar once stayed open on top of the page it had just taken
+    // you to. The menu must not.
+    await menu.getByRole("link", { name: "Daily report" }).click();
+    await expect(page).toHaveURL(/\/admin\/report/);
+    await expect(menu).toBeHidden();
   });
 
-  test("closes from the overlay", async ({ page }) => {
+  test("closes when you click the page", async ({ page }) => {
     await open(page, "/admin");
 
-    const drawer = page.locator(".drawer-side aside");
-    await page.getByLabel("Open navigation").click();
-    await expect(drawer).toBeInViewport();
-    await settled(drawer);
-
-    // The overlay spans the viewport, so its centre — and its top-left — sit
-    // under the drawer itself. Click the strip beside the drawer, which is the
-    // part a person can actually reach.
-    const { width } = page.viewportSize();
-    await page.locator(".drawer-overlay").click({ position: { x: width - 20, y: 200 } });
-    await expect(drawer).not.toBeInViewport();
+    await page.locator("#account-menu-button").click();
+    await expect(page.locator("#account-menu")).toBeVisible();
+    await page.locator("main").click({ position: { x: 5, y: 300 } });
+    await expect(page.locator("#account-menu")).toBeHidden();
   });
 });
 
-test.describe("desktop sidebar", () => {
-  test.skip(({ isMobile }) => isMobile, "pinned open only from lg up");
-
-  test("is pinned open with nothing to click", async ({ page }) => {
+test.describe("project page", () => {
+  test("every tab fits without scrolling sideways", async ({ page }) => {
     await open(page, "/admin");
+    await page.locator("#projects h2 a").first().click();
 
-    await expect(page.locator(".drawer-side aside")).toBeInViewport();
-    await expect(page.getByLabel("Open navigation")).toBeHidden();
+    const tabs = page.locator("#place-tabs");
+    await expect(tabs.getByRole("link")).toHaveCount(5);
+    for (const tab of await tabs.getByRole("link").all()) {
+      await expect(tab).toBeInViewport({ ratio: 1 });
+    }
   });
 });
 
@@ -116,12 +99,11 @@ test.describe("search palette", () => {
 });
 
 test.describe("theme", () => {
-  test.skip(({ isMobile }) => isMobile, "the toggle lives in the pinned sidebar");
-
   test("switching to dark actually repaints", async ({ page }) => {
     await open(page, "/admin");
 
     const root = page.locator("html");
+    await page.locator("#account-menu-button").click();
     await page.locator("[data-phx-theme='dark']").click();
     await expect(root).toHaveAttribute("data-theme", "dark");
 

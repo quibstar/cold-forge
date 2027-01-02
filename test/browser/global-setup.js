@@ -24,9 +24,9 @@ export default async function globalSetup(config) {
   const page = await browser.newPage({ baseURL });
 
   await page.goto("/users/log-in");
-  await page.waitForFunction(() => window.liveSocket?.isConnected?.() === true, null, {
-    timeout: 60_000,
-  });
+  // The page's own view, not just the socket: the first patch lands after the
+  // socket connects, and it clears whatever was typed before it.
+  await page.waitForSelector("[data-phx-main].phx-connected", { timeout: 60_000 });
 
   const form = page.locator("form").filter({ has: page.locator("input[type=password]") });
   await form.locator("input[type=email]").fill(EMAIL);

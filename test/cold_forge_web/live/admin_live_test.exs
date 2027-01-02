@@ -33,13 +33,37 @@ defmodule ColdForgeWeb.AdminLiveTest do
     assert {:error, {:redirect, %{to: "/users/log-in"}}} = live(conn, ~p"/admin")
   end
 
-  test "dashboard lists projects with their counters", %{conn: conn} do
-    {:ok, _view, html} = live(conn, ~p"/admin")
-    assert html =~ "ExteriorPro"
-    assert html =~ "Dashboard"
+  test "the front page says what's waiting in each project", ctx do
+    prospect_fixture(ctx.project, company: "Herbert Roofing", phone: "616-555-0100")
+    quiet = project_fixture(name: "Quiet")
+    resting = project_fixture(name: "A resting one", active: false)
+
+    for path <- [~p"/admin", ~p"/admin/projects"] do
+      {:ok, view, _html} = live(ctx.conn, path)
+      calls = ~s|#to-do-#{ctx.project.id} a[href="/admin/p/#{ctx.project.id}/calls"]|
+      assert has_element?(view, calls, "1 person ready to call")
+      assert has_element?(view, "#to-do-#{quiet.id}", "Nothing is waiting")
+      assert has_element?(view, "#project-#{resting.id}", "Paused")
+    end
   end
 
-  test "every sidebar destination renders", ctx do
+  test "pausing a project, from its settings", ctx do
+    {:ok, view, _html} = live(ctx.conn, ~p"/admin/projects/#{ctx.project.id}/edit")
+    view |> element("#toggle-active") |> render_click()
+    refute Outreach.get_project!(ctx.project.id).active
+    view |> element("#toggle-active", "Start") |> render_click()
+    assert Outreach.get_project!(ctx.project.id).active
+  end
+
+  test "there's no sidebar, and the odd jobs are in the menu", ctx do
+    {:ok, view, _html} = live(ctx.conn, ~p"/admin")
+    refute has_element?(view, "aside")
+
+    for path <- [~p"/admin/report", ~p"/admin/suppressions", ~p"/admin/guide", ~p"/admin/oban"],
+        do: assert(has_element?(view, ~s|#account-menu a[href="#{path}"]|))
+  end
+
+  test "every destination renders", ctx do
     paths = [
       ~p"/admin",
       ~p"/admin/projects",
@@ -73,22 +97,41 @@ defmodule ColdForgeWeb.AdminLiveTest do
       assert html =~ ~s|href="/admin/p/#{ctx.project.id}"|
     end
 
-    test "the sidebar lists a project's campaigns and what they share", ctx do
-      {:ok, _} =
-        ColdForge.Markets.create_market(%{project_id: ctx.project.id, name: "Grand Rapids"})
+    test "every page of a project is under one of five tabs", ctx do
+      base = "/admin/p/#{ctx.project.id}"
 
-      {:ok, view, _html} = live(ctx.conn, ~p"/admin/p/#{ctx.project.id}")
-      nav = view |> element("#project-nav") |> render()
+      for {path, tab} <- [
+            {base, "Campaigns"},
+            {base <> "/c/new", "Campaigns"},
+            {base <> "/campaigns/#{ctx.campaign.id}", "Campaigns"},
+            {base <> "/prospects", "People"},
+            {base <> "/prospects/#{ctx.prospect.id}/edit", "People"},
+            {base <> "/prospects/do-not-contact", "People"},
+            {base <> "/sourcing", "People"},
+            {base <> "/calls/#{ctx.prospect.id}", "Calls"},
+            {base <> "/replies", "Inbox"},
+            {base <> "/contacts", "Inbox"},
+            {"/admin/projects/#{ctx.project.id}/edit", "Settings"},
+            {base <> "/scripts", "Settings"},
+            {base <> "/flyers", "Settings"},
+            {base <> "/surveys", "Settings"}
+          ] do
+        {:ok, view, _html} = live(ctx.conn, path)
+        assert has_element?(view, "#place h1", ctx.project.name)
+        tabs = view |> render() |> LazyHTML.from_document() |> LazyHTML.query("#place-tabs a")
+        assert Enum.count(tabs) == 5
 
-      assert nav =~ "Grand Rapids"
-
-      for suffix <- ["", "/surveys", "/flyers", "/scripts", "/prospects", "/replies"] do
-        assert nav =~ ~s|href="/admin/p/#{ctx.project.id}#{suffix}"|,
-               "sidebar is missing #{suffix}"
+        assert has_element?(view, "#place-tabs a[aria-current=page]", tab),
+               "#{path} should be under #{tab}"
       end
+    end
 
-      # The campaigns page is campaigns, not a row of tabs above them.
-      refute has_element?(view, "main [role=tablist]")
+    test "a page inside a tab says what it is", ctx do
+      base = "/admin/p/#{ctx.project.id}"
+      {:ok, view, _html} = live(ctx.conn, base <> "/prospects")
+      refute has_element?(view, "#page-heading")
+      {:ok, view, _html} = live(ctx.conn, base <> "/campaigns/#{ctx.campaign.id}")
+      assert has_element?(view, "#page-heading h2", ctx.campaign.name)
     end
 
     test "editing a project has a way back to the list", ctx do
@@ -118,7 +161,10 @@ defmodule ColdForgeWeb.AdminLiveTest do
     test "finds a prospect from anywhere, not just its own project", ctx do
       {:ok, view, _html} = live(ctx.conn, ~p"/admin/suppressions")
 
-      html = view |> element("header button", "Search") |> render_click()
+      # The header's button hands over to the palette's own script, which sends
+      # this. The click itself is covered in test/browser.
+      assert has_element?(view, "header button[phx-click*='palette:open']", "Search")
+      html = view |> with_target("#search-palette") |> render_hook("open")
 
       assert html =~ "Search everything"
 

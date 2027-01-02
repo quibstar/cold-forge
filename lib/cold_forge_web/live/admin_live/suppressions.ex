@@ -13,7 +13,7 @@ defmodule ColdForgeWeb.AdminLive.Suppressions do
   def mount(_params, _session, socket) do
     {:ok,
      socket
-     |> assign(:page_title, "Do not contact")
+     |> assign(:page_title, "Blocked emails")
      |> assign(:page_subtitle, "Applies across every project, not just the one they came from.")
      |> assign(:form, to_form(%{"email" => ""}, as: :suppression))
      |> load()}

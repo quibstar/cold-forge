@@ -8,8 +8,6 @@ defmodule ColdForgeWeb.AdminLive.Messages do
   """
   use ColdForgeWeb, :live_view
 
-  import ColdForgeWeb.ProjectTabs
-
   alias ColdForge.{Outreach, Tracking}
   alias ColdForge.Outreach.Prospect
 
@@ -25,7 +23,7 @@ defmodule ColdForgeWeb.AdminLive.Messages do
 
   defp apply_action(socket, :index, _params) do
     socket
-    |> assign(:page_title, "Activity")
+    |> assign(:page_title, "Sent emails")
     |> assign(:breadcrumbs, [{"Projects", ~p"/admin/projects"}])
     |> assign(
       :messages,
@@ -50,8 +48,6 @@ defmodule ColdForgeWeb.AdminLive.Messages do
   @impl true
   def render(%{live_action: :index} = assigns) do
     ~H"""
-    <.project_tabs project={@current_project} market={@current_market} current_path={@current_path} />
-
     <div class="card bg-base-100 shadow-sm">
       <div class="overflow-x-auto">
         <table class="table">

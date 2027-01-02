@@ -8,8 +8,6 @@ defmodule ColdForgeWeb.AdminLive.CampaignShow do
   """
   use ColdForgeWeb, :live_view
 
-  import ColdForgeWeb.ProjectTabs
-
   import ColdForgeWeb.EmailPreview
 
   alias ColdForge.{Outreach, Sending}
@@ -343,12 +341,6 @@ defmodule ColdForgeWeb.AdminLive.CampaignShow do
   @impl true
   def render(%{live_action: :show} = assigns) do
     ~H"""
-    <.project_tabs
-      :if={@current_market}
-      project={@current_project}
-      market={@current_market}
-      current_path={@current_path}
-    />
     <div class="flex flex-wrap items-center gap-3 mb-4">
       <span class={["badge", status_class(@campaign.status)]}>{@campaign.status}</span>
       <span class="text-sm text-base-content/60">

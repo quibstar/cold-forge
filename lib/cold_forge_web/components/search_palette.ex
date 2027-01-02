@@ -224,18 +224,23 @@ defmodule ColdForgeWeb.SearchPalette do
       </div>
       <script :type={Phoenix.LiveView.ColocatedHook} name=".CmdK">
         export default {
+          open() {
+            // Focus in the reply callback, not straight after the push:
+            // opening is a server round trip, and focusing before its diff
+            // lands means the patch takes the focus straight back off.
+            this.pushEventTo(this.el, "open", {}, () => {
+              requestAnimationFrame(() => {
+                document.getElementById("palette-input")?.focus()
+              })
+            })
+          },
           mounted() {
+            // Sent by the Search button in the header.
+            this.el.addEventListener("palette:open", () => this.open())
             this._onKey = (e) => {
               if ((e.metaKey || e.ctrlKey) && (e.key === "k" || e.key === "K")) {
                 e.preventDefault()
-                // Focus in the reply callback, not straight after the push:
-                // opening is a server round trip, and focusing before its diff
-                // lands means the patch takes the focus straight back off.
-                this.pushEventTo(this.el, "open", {}, () => {
-                  requestAnimationFrame(() => {
-                    document.getElementById("palette-input")?.focus()
-                  })
-                })
+                this.open()
               }
             }
             document.addEventListener("keydown", this._onKey)

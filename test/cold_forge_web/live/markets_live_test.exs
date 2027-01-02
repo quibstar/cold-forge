@@ -97,20 +97,48 @@ defmodule ColdForgeWeb.MarketsLiveTest do
     for path <- paths do
       assert {:ok, _view, html} = live(ctx.conn, path), "#{path} failed to render"
 
-      # Forms and detail pages carry a breadcrumb instead of the tab row.
-      if not String.ends_with?(path, ["/edit", "/new", "/people"]) and
-           not String.contains?(path, "/emails/") do
-        assert html =~ ~s|href="#{ctx.base}/calls"|, "#{path} is missing the campaign's tabs"
-      end
+      assert html =~ ~s|href="#{ctx.base}/results"|, "#{path} is missing the campaign's tabs"
     end
   end
 
-  test "the overview counts the campaign and links to its search and sequence", ctx do
-    {:ok, view, _html} = live(ctx.conn, ctx.base)
+  test "a campaign has three tabs", ctx do
+    for {suffix, tab, page} <- [
+          {"/prospects", "People", "Everyone"},
+          {"/sourcing/new", "People", "Find people"},
+          {"", "Outreach", "What's next"},
+          {"/edit", "Outreach", "What's next"},
+          {"/calls/#{ctx.inside.id}", "Outreach", "Calls"},
+          {"/results", "Results", "Summary"},
+          {"/activity", "Results", "Sent emails"}
+        ] do
+      {:ok, view, _html} = live(ctx.conn, ctx.base <> suffix)
+      tabs = view |> render() |> LazyHTML.from_document() |> LazyHTML.query("#place-tabs a")
+      assert Enum.map(tabs, &String.trim(LazyHTML.text(&1))) == ["People", "Outreach", "Results"]
+      assert has_element?(view, "#place-tabs a[aria-current=page]", tab)
+      assert has_element?(view, "#place-pages a[aria-current=page]", page)
+      assert has_element?(view, ~s|#trail a[href="/admin/p/#{ctx.project.id}"]|, "ExteriorPro")
+    end
+  end
 
-    assert view |> element("#market-sources") |> render() =~ "GR roofers"
-    assert view |> element("#market-sequences") |> render() =~ "GR drip"
-    assert has_element?(view, ~s|#market-sources a[href="#{ctx.base}/sourcing/#{ctx.source.id}"]|)
+  test "a new campaign starts with finding people", ctx do
+    {:ok, empty} = Markets.create_market(%{project_id: ctx.project.id, name: "Lansing"})
+    path = "/admin/p/#{ctx.project.id}/c/#{empty.id}"
+    {:ok, view, _html} = live(ctx.conn, path)
+    assert has_element?(view, ~s|#find-people-first a[href="#{path}/sourcing/new"]|)
+  end
+
+  test "the front page has its emails and who to call, and results has the numbers", ctx do
+    {:ok, view, _html} = live(ctx.conn, ctx.base)
+    refute has_element?(view, "#find-people-first")
+    assert has_element?(view, "#market-sequences", "GR drip")
+    # Only the campaign's own person, not the whole project's.
+    assert has_element?(view, "#next-calls", "1 person ready to call")
+
+    {:ok, view, _html} = live(ctx.conn, ctx.base <> "/results")
+    assert has_element?(view, ~s|#market-summary a[href="#{ctx.base}/prospects"]|, "1")
+
+    {:ok, view, _html} = live(ctx.conn, ctx.base <> "/sourcing")
+    assert has_element?(view, ~s|a[href="#{ctx.base}/sourcing/#{ctx.source.id}"]|, "GR roofers")
   end
 
   test "people and calls show only the campaign's people, and links stay inside it", ctx do

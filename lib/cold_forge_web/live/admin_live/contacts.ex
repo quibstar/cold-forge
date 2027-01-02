@@ -12,8 +12,6 @@ defmodule ColdForgeWeb.AdminLive.Contacts do
   """
   use ColdForgeWeb, :live_view
 
-  import ColdForgeWeb.ProjectTabs
-
   alias ColdForge.Contacts
   alias ColdForge.Contacts.{Contact, FollowUps}
   alias ColdForge.Outreach
@@ -232,8 +230,6 @@ defmodule ColdForgeWeb.AdminLive.Contacts do
   @impl true
   def render(assigns) do
     ~H"""
-    <.project_tabs project={@current_project} market={@current_market} current_path={@current_path} />
-
     <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
       <p class="text-sm text-base-content/60" id="contacts-summary">
         {@counts.open} {if @counts.open == 1, do: "contact", else: "contacts"}

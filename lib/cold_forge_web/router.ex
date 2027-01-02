@@ -119,7 +119,7 @@ defmodule ColdForgeWeb.Router do
       layout: {ColdForgeWeb.Layouts, :admin} do
       live "/", AdminLive.Dashboard, :index
 
-      live "/projects", AdminLive.Projects, :index
+      live "/projects", AdminLive.Dashboard, :index
       live "/projects/new", AdminLive.Projects, :new
       live "/projects/:id/edit", AdminLive.Projects, :edit
 
@@ -134,6 +134,7 @@ defmodule ColdForgeWeb.Router do
       live "/p/:project_id/c/new", AdminLive.Markets, :new
       live "/p/:project_id/c/:market_id", AdminLive.MarketShow, :show
       live "/p/:project_id/c/:market_id/edit", AdminLive.MarketShow, :edit
+      live "/p/:project_id/c/:market_id/results", AdminLive.MarketShow, :results
 
       # The working screens exist twice: under the project (everyone in it) and
       # under one campaign (only its people). Same LiveViews and the same

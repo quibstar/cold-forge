@@ -12,7 +12,7 @@ defmodule ColdForgeWeb.AdminLive.Postcards do
   """
   use ColdForgeWeb, :live_view
 
-  import ColdForgeWeb.ProjectTabs
+  import ColdForgeWeb.Wording
 
   alias ColdForge.{Flyers, Markets, Outreach, Postcards}
   alias ColdForge.Flyers.Content
@@ -206,8 +206,6 @@ defmodule ColdForgeWeb.AdminLive.Postcards do
       |> assign(:per_page, @per_page)
 
     ~H"""
-    <.project_tabs project={@current_project} market={@current_market} current_path={@current_path} />
-
     <div class="grid gap-4">
       <div :if={is_nil(@content.headline)} class="alert alert-info text-sm">
         <.icon name="hero-information-circle" class="size-5 shrink-0" />

@@ -105,7 +105,8 @@ defmodule ColdForge.OwnersTest do
     test "the about page the homepage links to is read too", %{project: p} do
       stub_site(%{
         "/" => page(~s(<a href="/about-us">About Us</a>)),
-        "/about-us" => page("<p>Founded in 2001 by Ray Delgado.</p>")
+        # Recent enough that the founder still counts as the owner.
+        "/about-us" => page("<p>Founded in #{Date.utc_today().year - 10} by Ray Delgado.</p>")
       })
 
       no_claude()
