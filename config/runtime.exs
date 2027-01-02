@@ -181,6 +181,11 @@ if config_env() == :prod do
   # path, and it doesn't.
   config :cold_forge, :inbound_token, System.get_env("INBOUND_TOKEN")
 
+  # Instagram logins, one per project slug. Without them nothing is posted.
+  config :cold_forge,
+         :instagram_logins,
+         ColdForge.Social.Instagram.parse_logins(System.get_env("SOCIAL_INSTAGRAM"))
+
   # ## Mailer — Amazon SES
   #
   # SES is the adapter here because it tolerates cold outreach as long as your

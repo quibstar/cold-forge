@@ -1,7 +1,7 @@
 defmodule ColdForgeWeb.AdminLive.Social do
   @moduledoc """
   A project's social media: what's coming up, what went out and how many people
-  saw it. Read only; see `ColdForge.Social`.
+  saw it. A post that failed can be sent again. See `ColdForge.Social`.
   """
   use ColdForgeWeb, :live_view
 
@@ -28,6 +28,21 @@ defmodule ColdForgeWeb.AdminLive.Social do
   @impl true
   def handle_event("more", _params, socket) do
     {:noreply, load_past(socket, socket.assigns.limit + @page)}
+  end
+
+  def handle_event("try-again", %{"id" => id}, socket) do
+    project_id = socket.assigns.current_project.id
+
+    socket =
+      case Social.try_again(project_id, id) do
+        :ok -> put_flash(socket, :info, "It'll go out in the next few minutes.")
+        :error -> put_flash(socket, :error, "That post has changed. Here's how it stands now.")
+      end
+
+    {:noreply,
+     socket
+     |> assign(:upcoming, Social.upcoming(project_id))
+     |> load_past(socket.assigns.limit)}
   end
 
   # One more than is shown, to know whether there's anything left.
@@ -133,6 +148,22 @@ defmodule ColdForgeWeb.AdminLive.Social do
               <.delivery delivery={d} />
             </li>
           </ul>
+          <div
+            :for={d <- post.deliveries}
+            :if={d.state == "failed" and d.media_path}
+            id={"failed-#{d.id}"}
+            class="mt-2 text-sm"
+          >
+            <p class="text-base-content/60 break-words">{d.error}</p>
+            <button
+              phx-click="try-again"
+              phx-value-id={d.id}
+              data-confirm={"Post this to #{Delivery.label(d.site)} again?"}
+              class="btn btn-sm mt-1"
+            >
+              Try again
+            </button>
+          </div>
         </div>
       </li>
     </ul>

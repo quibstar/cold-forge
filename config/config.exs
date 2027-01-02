@@ -73,7 +73,7 @@ config :cold_forge, Oban,
   repo: ColdForge.Repo,
   # Searches have their own queue so a new run starts straight away instead of
   # waiting behind a previous run's website checks on :crawl.
-  queues: [scheduler: 1, sending: 3, crawl: 4, search: 2, openers: 2, owners: 3],
+  queues: [scheduler: 1, sending: 3, crawl: 4, search: 2, openers: 2, owners: 3, social: 2],
   plugins: [
     {Oban.Plugins.Pruner, max_age: 60 * 60 * 24 * 7},
     # A deploy restarts the app mid-job, and a job that was running then
@@ -84,6 +84,8 @@ config :cold_forge, Oban,
     {Oban.Plugins.Cron,
      crontab: [
        {"*/5 * * * *", ColdForge.Workers.CampaignScheduler},
+       # Instagram posts whose time has come.
+       {"*/5 * * * *", ColdForge.Workers.QueueSocialPosts},
        # Lines for anyone newly added to a drip with personal openers on.
        {"*/30 * * * *", ColdForge.Workers.QueueOpeners},
        # Owner names for anyone newly added to a drip with them turned on.

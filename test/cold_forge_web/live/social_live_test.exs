@@ -62,4 +62,28 @@ defmodule ColdForgeWeb.SocialLiveTest do
     assert has_element?(view, "#social-past", "post-25")
     refute has_element?(view, "#more-posts")
   end
+
+  test "a post Cold Forge couldn't put out says why and can be sent again", ctx do
+    media = "social/media/#{String.duplicate("a", 64)}.mp4"
+
+    {:ok, 1} =
+      Social.sync(ctx.project.slug, [
+        a_post("broken", -1, %{
+          "state" => "waiting",
+          "site" => "instagram",
+          "media_path" => media
+        })
+      ])
+
+    [%{deliveries: [delivery]}] = Social.past(ctx.project.id, 1)
+    Social.update_delivery!(delivery, %{state: "failed", error: "Token expired"})
+
+    {:ok, view, _} = live(ctx.conn, ~p"/admin/p/#{ctx.project.id}/social")
+    assert has_element?(view, "#failed-#{delivery.id}", "Token expired")
+
+    view |> element("#failed-#{delivery.id} button", "Try again") |> render_click()
+
+    refute has_element?(view, "#failed-#{delivery.id}")
+    assert [%{state: "waiting", error: nil}] = Social.due()
+  end
 end
